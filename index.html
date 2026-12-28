@@ -45,7 +45,17 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 .err{color:#ffa7a0;min-height:22px;margin:8px 0 0}
 #toast{position:fixed;left:16px;right:16px;bottom:calc(88px + env(safe-area-inset-bottom));max-width:480px;margin:auto;background:var(--ink);color:var(--bg);border-radius:14px;padding:8px 8px 8px 16px;display:flex;align-items:center;gap:8px;min-height:48px}
 #toast span{flex:1}#toast button{background:none;font-weight:700;color:#7a3c00}
-</style></head><body>
+#sync{color:var(--soft);font-size:14px;margin:6px 0 0}
+#code{font-size:48px;font-weight:800;letter-spacing:.12em;text-align:center;margin:12px 0;color:var(--hot)}
+.chk{position:absolute;opacity:0}
+@media(min-width:900px){
+body{display:grid;grid-template-columns:minmax(0,1fr) 420px;grid-template-rows:auto 1fr;max-width:none;font-size:18px}
+body.idle{display:flex;max-width:900px}
+#screen{grid-area:1/1;max-height:none;height:calc(100vh - 150px);aspect-ratio:auto}#bar{grid-area:2/1;border:0}#now{font-size:22px}
+#main{grid-area:1/2/3/3;border-left:1px solid var(--line)}body.idle #main{border:0}
+#add{right:24px}.go img,.go i{width:96px;height:54px}li{margin-bottom:4px}
+}
+</style></head><body class="idle">
 <div id="screen" hidden><div id="yt"></div></div>
 <div id="bar" hidden><div id="now"></div><div id="keys">
 <button id="shuf" aria-label="Lecture au hasard"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2l-3 4-1.500-2L14 6h3zM3 6h5l9 10v-3l4 4-4 4v-3h-1L7 8H3zM3 16h4l2-2.500 1.300 1.700L8 18H3z"/></svg></button>
@@ -53,22 +63,28 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 <button id="play" class="hot" aria-label="Lecture"><svg viewBox="0 0 24 24"><path/></svg></button>
 <button id="next" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
 <button id="rep" aria-label="Répéter le morceau"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button></div></div>
-<div id="main"><div class="top"><h1>Ma musique</h1><button id="menu">Sauvegarde</button></div>
+<div id="main"><div class="top"><h1>Ma musique</h1><div style="display:flex;gap:8px"><button id="tv">Télé</button><button id="menu">Sauvegarde</button></div></div>
 <input id="q" type="search" placeholder="Chercher un morceau" aria-label="Chercher un morceau">
-<div id="chips"></div><ul id="list"></ul><div id="empty"></div></div>
+<p id="sync" role="status" hidden></p><div id="chips"></div><ul id="list"></ul><div id="empty"></div></div>
 <button id="add" class="hot">Ajouter</button>
 <dialog id="dAdd"><form id="fAdd"><h2>Ajouter un lien YouTube</h2><input id="link" inputmode="url" autocomplete="off" placeholder="Colle le lien ici" aria-label="Lien YouTube"><p class="err" id="eAdd" role="alert"></p><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
 <dialog id="dEdit"><form id="fEdit"><h2>Modifier</h2><label for="eT">Titre</label><input id="eT" maxlength="150"><label for="eB">Artiste</label><input id="eB" maxlength="100"><label for="eF">Dossier</label><input id="eF" list="dirs" maxlength="40" placeholder="Aucun dossier"><datalist id="dirs"></datalist><div class="row"><button type="button" id="del">Supprimer</button><button class="hot">Enregistrer</button></div></form></dialog>
-<dialog id="dSave"><h2>Sauvegarde</h2><p>Tes liens restent sur ce téléphone. Garde une copie de temps en temps.</p><div class="row"><button id="exp" class="hot">Enregistrer une copie</button><button id="imp">Restaurer une copie</button><button type="button" data-x>Fermer</button></div><input id="file" type="file" accept=".json,application/json" hidden></dialog>
+<dialog id="dSave"><h2>Sauvegarde</h2><p>Garde une copie de tes liens de temps en temps.</p><div class="row"><button id="exp" class="hot">Enregistrer une copie</button><button id="imp">Restaurer une copie</button><button type="button" data-x>Fermer</button></div><input id="file" type="file" accept=".json,application/json" hidden></dialog>
+<dialog id="dTv"><h2>Relier la télé</h2><div id="tvPick"><p>Tu es sur quel appareil ?</p><div class="row"><button id="isPhone" class="hot">Mon téléphone</button><button id="isTv">La télé</button></div></div>
+<form id="tvPhone" hidden><label for="pin">Code affiché sur la télé</label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="9"><p class="err" id="ePin" role="alert"></p><div class="row"><button class="hot">Relier</button></div></form>
+<div id="tvShow" hidden><p>Sur ton téléphone, ouvre Ma musique, touche Télé, puis tape ce code :</p><div id="code"></div><p id="tvWait">En attente du téléphone…</p></div>
+<div class="row"><button type="button" data-x>Fermer</button></div></dialog>
 <div id="toast" role="status" hidden><span></span><button></button></div>
 <script>
 "use strict";
+const DB="https://ma-musique-f5803-default-rtdb.europe-west1.firebasedatabase.app";
 const $=id=>document.getElementById(id),KEY="ma-musique-v1";
-let S={items:[],shuffle:false,repeat:false};
-const clean=i=>i&&(/^[\w-]{11}$/.test(i.v)||/^[\w-]{10,60}$/.test(i.l))?{v:/^[\w-]{11}$/.test(i.v)?i.v:"",l:/^[\w-]{10,60}$/.test(i.l)?i.l:"",t:String(i.t||"").slice(0,150),b:String(i.b||"").slice(0,100),f:String(i.f||"").slice(0,40)}:null;
+let S={items:[],gone:{},lib:"",shuffle:false,repeat:false};
+const clean=i=>i&&(/^[\w-]{11}$/.test(i.v)||/^[\w-]{10,60}$/.test(i.l))?{v:/^[\w-]{11}$/.test(i.v)?i.v:"",l:/^[\w-]{10,60}$/.test(i.l)?i.l:"",t:String(i.t||"").slice(0,150),b:String(i.b||"").slice(0,100),f:String(i.f||"").slice(0,40),o:+i.o||0,u:+i.u||0}:null;
 const idOf=i=>i.v||i.l;
-try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S={items:(d.items||[]).map(clean).filter(Boolean),shuffle:!!d.shuffle,repeat:!!d.repeat}}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Impossible d'enregistrer sur ce téléphone.")}};
+try{const d=JSON.parse(localStorage.getItem(KEY));if(d)S={items:(d.items||[]).map(clean).filter(Boolean).map((i,n)=>({...i,o:i.o||Date.now()-n*1000,u:i.u||1})),gone:d.gone||{},lib:/^[a-z0-9]{24}$/.test(d.lib)?d.lib:"",shuffle:!!d.shuffle,repeat:!!d.repeat}}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Impossible d'enregistrer sur cet appareil.")}};
+const change=(...a)=>{for(const i of a){i.u=Date.now();delete S.gone[idOf(i)]}S.items.sort((a,b)=>b.o-a.o);save();push()};
 navigator.storage?.persist?.().catch(()=>{});
 let dir="",cur=null,player=null,ready=false,playing=false,want=null,editing=null,fails=0,timer;
 function toast(text,label,fn){$("toast").hidden=false;$("toast").firstChild.textContent=text;const b=$("toast").lastChild;b.hidden=!label;b.textContent=label||"";b.onclick=()=>{$("toast").hidden=true;fn&&fn()};clearTimeout(timer);timer=setTimeout(()=>$("toast").hidden=true,label?8000:4000)}
@@ -96,7 +112,7 @@ function draw(){
 // Official YouTube player, always visible
 function load(i){want=null;i.v?player.loadVideoById(i.v):player.loadPlaylist({list:i.l,listType:"playlist"})}
 function start(i){
-  cur=idOf(i);$("screen").hidden=$("bar").hidden=false;
+  cur=idOf(i);$("screen").hidden=$("bar").hidden=false;document.body.classList.remove("idle");
   if(ready)load(i);else{want=i;if(!window.YT&&!document.getElementById("api")){const s=el("script");s.id="api";s.src="https://www.youtube.com/iframe_api";s.onerror=()=>{s.remove();toast("Pas de connexion à YouTube.")};document.head.append(s)}}
   if("mediaSession"in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:i.t||"Morceau YouTube",artist:i.b});
   draw();
@@ -104,7 +120,7 @@ function start(i){
 window.onYouTubeIframeAPIReady=()=>{player=new YT.Player("yt",{width:"100%",height:"100%",playerVars:{playsinline:1,rel:0,origin:location.origin},events:{
   onReady(){ready=true;if(want)load(want)},
   onStateChange(e){
-    if(e.data===1){playing=true;fails=0;const i=S.items.find(x=>idOf(x)===cur),d=player.getVideoData?.();if(i&&i.v&&!i.t&&d&&d.video_id===i.v&&d.title){i.t=d.title.slice(0,150);i.b=i.b||(d.author||"").slice(0,100);save()}}
+    if(e.data===1){playing=true;fails=0;const i=S.items.find(x=>idOf(x)===cur),d=player.getVideoData?.();if(i&&i.v&&!i.t&&d&&d.video_id===i.v&&d.title){i.t=d.title.slice(0,150);i.b=i.b||(d.author||"").slice(0,100);change(i)}}
     else if(e.data===2)playing=false;
     else if(e.data===0){playing=false;const i=S.items.find(x=>idOf(x)===cur),pl=player.getPlaylist?.()||[];if(i&&!i.v&&player.getPlaylistIndex()<pl.length-1)return;if(S.repeat&&i)return load(i);step(1)}
     draw()},
@@ -123,26 +139,61 @@ if("mediaSession"in navigator)for(const[k,f]of[["nexttrack",()=>step(1)],["previ
 $("q").oninput=draw;
 // Links
 function parse(text){const out=[];for(const w of String(text).split(/\s+/)){if(!/(^|\/\/|\.)(youtube\.com|youtu\.be)\//i.test(w))continue;const v=w.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/|\/embed\/)([\w-]{11})(?![\w-])/i),l=w.match(/[?&]list=([\w-]{10,60})/i);if(v)out.push({v:v[1],l:""});else if(l)out.push({v:"",l:l[1]})}return out}
-async function title(i){try{const u="https://www.youtube.com/"+(i.v?"watch?v="+i.v:"playlist?list="+i.l),r=await fetch("https://noembed.com/embed?url="+encodeURIComponent(u)),d=await r.json();const x=S.items.find(y=>idOf(y)===idOf(i));if(d.title&&x&&!x.t){x.t=String(d.title).slice(0,150);x.b=x.b||String(d.author_name||"").replace(/ - Topic$/,"").slice(0,100);save();draw()}}catch(e){}}
+async function title(i){try{const u="https://www.youtube.com/"+(i.v?"watch?v="+i.v:"playlist?list="+i.l),r=await fetch("https://noembed.com/embed?url="+encodeURIComponent(u)),d=await r.json();const x=S.items.find(y=>idOf(y)===idOf(i));if(d.title&&x&&!x.t){x.t=String(d.title).slice(0,150);x.b=x.b||String(d.author_name||"").replace(/ - Topic$/,"").slice(0,100);change(x);draw()}}catch(e){}}
 function addText(text){
   const found=parse(text);if(!found.length)return 0;let n=0;
-  for(const f of found)if(!S.items.some(i=>idOf(i)===idOf(f))){const i={...f,t:"",b:"",f:dir};S.items.unshift(i);n++;title(i)}
-  save();$("q").value="";draw();toast(n?(n>1?n+" morceaux ajoutés":"Morceau ajouté"):"Déjà dans ta bibliothèque");return found.length}
+  for(const f of found)if(!S.items.some(i=>idOf(i)===idOf(f))){const i={...f,t:"",b:"",f:dir,o:Date.now()+n,u:0};S.items.unshift(i);n++;change(i);title(i)}
+  $("q").value="";draw();toast(n?(n>1?n+" morceaux ajoutés":"Morceau ajouté"):"Déjà dans ta bibliothèque");return found.length}
 $("add").onclick=()=>{$("link").value="";$("eAdd").textContent="";$("dAdd").showModal();$("link").focus()};
 $("fAdd").onsubmit=e=>{e.preventDefault();if(addText($("link").value))$("dAdd").close();else $("eAdd").textContent="Je ne reconnais pas de lien YouTube."};
 function edit(i){editing=i;$("eT").value=i.t;$("eB").value=i.b;$("eF").value=i.f;$("dEdit").showModal()}
-$("fEdit").onsubmit=e=>{e.preventDefault();editing.t=$("eT").value.trim();editing.b=$("eB").value.trim();editing.f=$("eF").value.trim();save();draw();$("dEdit").close()};
-$("del").onclick=()=>{const i=editing,at=S.items.indexOf(i);S.items.splice(at,1);save();draw();$("dEdit").close();toast("Morceau supprimé","Annuler",()=>{S.items.splice(at,0,i);save();draw()})};
+$("fEdit").onsubmit=e=>{e.preventDefault();editing.t=$("eT").value.trim();editing.b=$("eB").value.trim();editing.f=$("eF").value.trim();change(editing);draw();$("dEdit").close()};
+$("del").onclick=()=>{const i=editing,at=S.items.indexOf(i);S.items.splice(at,1);S.gone[idOf(i)]=Date.now();save();push();draw();$("dEdit").close();toast("Morceau supprimé","Annuler",()=>{S.items.push(i);change(i);draw()})};
 document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
 // Backup
 $("menu").onclick=()=>$("dSave").showModal();
-$("exp").onclick=()=>{const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.href=u;a.download="ma-musique.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);$("dSave").close()};
+$("exp").onclick=()=>{const a=el("a"),u=URL.createObjectURL(new Blob([JSON.stringify({items:S.items})],{type:"application/json"}));a.href=u;a.download="ma-musique.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),10000);$("dSave").close()};
 $("imp").onclick=()=>$("file").click();
 $("file").onchange=async()=>{const f=$("file").files[0];$("file").value="";if(!f)return;$("dSave").close();try{const d=JSON.parse(await f.text());
   // also reads the old Vault's backups (tracks with a youtubeId)
   const all=(d.items||(d.tracks||d.library?.tracks||[]).map(t=>({v:t.youtubeId,t:t.title,b:t.artist}))).map(clean).filter(Boolean);
-  let n=0;for(const i of all)if(!S.items.some(x=>idOf(x)===idOf(i))){S.items.push(i);n++}save();draw();toast(n+(n>1?" morceaux restaurés":" morceau restauré"))}catch(e){toast("Ce fichier n'est pas une sauvegarde.")}};
-draw();S.items.filter(i=>!i.t).slice(0,10).forEach(title);
+  let n=0;for(const i of all)if(!S.items.some(x=>idOf(x)===idOf(i))){i.o=Math.min(Date.now(),...S.items.map(x=>x.o))-1;S.items.push(i);n++;change(i)}draw();toast(n+(n>1?" morceaux restaurés":" morceau restauré"))}catch(e){toast("Ce fichier n'est pas une sauvegarde.")}};
+// Shared library: each device keeps its own copy, the newest change of an item wins
+let es=null,pt,gt;
+const at=p=>DB+"/"+p+".json";
+const note=t=>{$("sync").hidden=!t;$("sync").textContent=t};
+const wire=()=>Object.fromEntries([...S.items.map(i=>[idOf(i),{v:i.v,l:i.l,t:i.t,b:i.b,f:i.f,o:i.o,u:i.u}]),...Object.entries(S.gone).map(([k,u])=>[k,{d:1,u}])]);
+async function pull(){
+  if(!S.lib)return;
+  try{const r=await fetch(at("lib/"+S.lib));if(!r.ok)throw 0;const far=await r.json()||{};let hit=false;
+    for(const[k,x]of Object.entries(far)){const n=S.items.findIndex(i=>idOf(i)===k),mine=Math.max(n<0?0:S.items[n].u,S.gone[k]||0);if(!x||!(x.u>mine))continue;
+      if(x.d){if(n>=0)S.items.splice(n,1);S.gone[k]=x.u;hit=true}else{const c=clean(x);if(!c||idOf(c)!==k)continue;delete S.gone[k];n<0?S.items.push(c):Object.assign(S.items[n],c);hit=true}}
+    if(hit){S.items.sort((a,b)=>b.o-a.o);save();draw()}
+    const out=Object.fromEntries(Object.entries(wire()).filter(([k,x])=>x.u>(far[k]?.u||0)));
+    if(Object.keys(out).length){const w=await fetch(at("lib/"+S.lib),{method:"PATCH",body:JSON.stringify(out)});if(!w.ok)throw 0}
+    note("Bibliothèque partagée entre tes appareils");
+  }catch(e){note("Pas de connexion. Tes changements partiront plus tard.")}}
+function push(){if(!S.lib)return;clearTimeout(pt);pt=setTimeout(pull,300)}
+function listen(){if(!S.lib)return;es?.close();es=new EventSource(at("lib/"+S.lib));const f=()=>{clearTimeout(gt);gt=setTimeout(pull,200)};es.addEventListener("put",f);es.addEventListener("patch",f);es.onerror=()=>{if(es.readyState===2)setTimeout(listen,15000)};pull()}
+addEventListener("online",listen);document.addEventListener("visibilitychange",()=>{if(!document.hidden)pull()});
+const rnd=(n,abc)=>Array.from(crypto.getRandomValues(new Uint32Array(n)),x=>abc[x%abc.length]).join("");
+let ps=null,pinNow="";
+const endPair=()=>{ps?.close();ps=null;if(pinNow){fetch(at("pair/"+pinNow),{method:"DELETE"}).catch(()=>{});pinNow=""}};
+$("tv").hidden=!DB.startsWith("http");
+$("tv").onclick=()=>{$("tvPick").hidden=false;$("tvPhone").hidden=$("tvShow").hidden=true;$("dTv").showModal()};
+$("isPhone").onclick=()=>{$("tvPick").hidden=true;$("tvPhone").hidden=false;$("pin").value="";$("ePin").textContent="";$("pin").focus()};
+$("tvPhone").onsubmit=async e=>{e.preventDefault();const pin=$("pin").value.replace(/\D/g,"");if(pin.length!==8)return $("ePin").textContent="Le code a 8 chiffres.";
+  try{const w=await(await fetch(at("pair/"+pin))).json();if(!w||!w.wait)return $("ePin").textContent="Code inconnu. Vérifie qu'il est toujours affiché sur la télé.";
+    if(!S.lib){S.lib=rnd(24,"abcdefghijklmnopqrstuvwxyz0123456789");save()}
+    const r=await fetch(at("pair/"+pin),{method:"PUT",body:JSON.stringify({lib:S.lib})});if(!r.ok)throw 0;listen();$("dTv").close();toast("Télé reliée")}catch(x){$("ePin").textContent="Pas de connexion. Réessaie."}};
+$("isTv").onclick=async()=>{$("tvPick").hidden=true;$("tvShow").hidden=false;pinNow=rnd(8,"0123456789");$("code").textContent="…";
+  try{const r=await fetch(at("pair/"+pinNow),{method:"PUT",body:'{"wait":1}'});if(!r.ok)throw 0;$("code").textContent=pinNow.slice(0,4)+" "+pinNow.slice(4);
+    ps=new EventSource(at("pair/"+pinNow));ps.addEventListener("put",e=>{const l=JSON.parse(e.data).data?.lib;if(/^[a-z0-9]{24}$/.test(l||"")){S.lib=l;save();$("dTv").close();toast("Télé reliée");listen()}})
+  }catch(x){$("code").textContent="";$("tvWait").textContent="Pas de connexion."}};
+$("dTv").addEventListener("close",endPair);
+// Remote control arrows
+addEventListener("keydown",e=>{const d={ArrowDown:1,ArrowUp:-1}[e.key];if(!d||document.querySelector("dialog[open]")||e.target.matches("input"))return;const a=[...document.querySelectorAll(".go")];if(!a.length)return;const n=a.indexOf(document.activeElement);if(n<0&&d<0)return;const to=a[n+d];if(to){e.preventDefault();to.focus()}});
+draw();listen();S.items.filter(i=>!i.t).slice(0,10).forEach(title);
 // Shared from the YouTube app
 {const p=new URLSearchParams(location.search),t=["url","text","title"].map(k=>p.get(k)||"").join(" ").trim();if(t){history.replaceState(null,"",location.pathname);if(!addText(t))toast("Ce partage ne contient pas de lien YouTube.")}}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
