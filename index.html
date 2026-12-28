@@ -43,7 +43,7 @@ dialog label{display:block;margin:12px 0 4px;color:var(--soft);font-size:14px}
 dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px solid var(--line);background:var(--bg);padding:0 12px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}.row button{flex:1 1 130px;background:var(--line)}.row .hot{background:var(--hot)}
 .err{color:#ffa7a0;min-height:22px;margin:8px 0 0}
-#views{display:flex;gap:8px;margin-top:10px}#views button{flex:1}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
+#views{display:flex;gap:8px;margin-top:10px}#views button{flex:1 1 auto;padding:0 10px}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 .ch{margin:16px 0 0}.ch header{display:flex;align-items:center;gap:10px}.ch header img{width:40px;height:40px;border-radius:50%;background:var(--line)}.ch h2{flex:1;font-size:18px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ch p{color:var(--soft);margin:8px 0}.plus{flex:none;background:var(--hot);color:var(--onhot);font-weight:700;padding:0 14px;font-size:15px}.plus[disabled]{background:none;color:var(--soft);font-weight:400;cursor:default}
 #picks{display:flex;flex-wrap:wrap;gap:8px}#picks button{background:var(--line)}
@@ -70,7 +70,7 @@ body.idle{display:flex;max-width:900px}
 <button id="next" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M16 5h3v14h-3zM4 5v14l11-7z"/></svg></button>
 <button id="rep" aria-label="Répéter le morceau"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button></div></div>
 <div id="main"><div class="top"><h1>Ma musique</h1><div style="display:flex;gap:8px"><button id="tv">Télé</button><button id="menu">Sauvegarde</button></div></div>
-<div id="views" hidden><button id="vLib">Mes morceaux</button><button id="vCh">Chaînes</button></div>
+<div id="views" hidden><button id="vLib">Mes morceaux</button><button id="vFeed">Fil</button><button id="vCh">Chaînes</button></div>
 <input id="q" type="search" placeholder="Chercher un morceau" aria-label="Chercher un morceau">
 <p id="sync" role="status" hidden></p><div id="chips"></div><ul id="list"></ul><div id="chs" hidden></div><div id="empty"></div></div>
 <button id="add" class="hot">Ajouter</button>
@@ -161,45 +161,59 @@ function addText(text){
   const found=parse(text);if(!found.length)return 0;let n=0;
   for(const f of found)if(!S.items.some(i=>idOf(i)===idOf(f))){const i={...f,t:"",b:"",f:dir,o:Date.now()+n,u:0};S.items.unshift(i);n++;change(i);title(i)}
   $("q").value="";draw();toast(n?(n>1?n+" morceaux ajoutés":"Morceau ajouté"):"Déjà dans ta bibliothèque");return found.length}
-$("add").onclick=()=>{$("hAdd").textContent=view==="ch"&&hasYT?"Ajouter une chaîne YouTube":"Ajouter un lien YouTube";$("link").value="";$("eAdd").textContent="";$("dAdd").showModal();$("link").focus()};
+$("add").onclick=()=>{$("hAdd").textContent=view!=="lib"&&hasYT?"Ajouter une chaîne YouTube":"Ajouter un lien YouTube";$("link").value="";$("eAdd").textContent="";$("dAdd").showModal();$("link").focus()};
 $("fAdd").onsubmit=async e=>{e.preventDefault();const t=$("link").value;if(addText(t)){setView("lib");return $("dAdd").close()}
   if(!hasYT||!chanOf(t))return $("eAdd").textContent="Je ne reconnais pas ce lien YouTube.";
   $("eAdd").textContent="Recherche de la chaîne…";const m=await addChan(t);if(m)$("eAdd").textContent=m;else $("dAdd").close()};
 // Channels: YouTube Data API, 1 unit for the channel and 1 for its videos
 let view="lib",vids={},pick=null;
-try{vids=JSON.parse(localStorage.getItem(KEY+"-videos"))||{}}catch(e){}
+try{vids=JSON.parse(localStorage.getItem(KEY+"-videos2"))||{}}catch(e){}
 const chanOf=t=>{const m=String(t).match(/youtube\.com\/(?:channel\/(UC[\w-]{22})|(@[^\/?#\s]+)|user\/([^\/?#\s]+)|c\/([^\/?#\s]+))/i);if(!m)return null;let d=x=>{try{return decodeURIComponent(x)}catch(e){return x}};return m[1]?{id:m[1]}:m[3]?{forUsername:d(m[3])}:{forHandle:d(m[2]||m[4])}};
 async function yt(path,q){const r=await fetch("https://www.googleapis.com/youtube/v3/"+path+"?"+new URLSearchParams({...q,key:YT_KEY}));if(!r.ok){const e=new Error("yt");e.status=r.status;throw e}return r.json()}
 async function addChan(t){
   try{const d=await yt("channels",{part:"snippet",...chanOf(t)}),x=d.items?.[0];if(!x)return "Chaîne introuvable. Ouvre la chaîne dans YouTube, touche Partager et copie le lien.";
-    if(S.ch.some(c=>c.c===x.id)){setView("ch");toast("Cette chaîne est déjà là");return ""}
-    const c=cleanCh({c:x.id,t:x.snippet.title,a:x.snippet.thumbnails?.default?.url,u:Date.now()});S.ch.push(c);delete S.gone[c.c];save();push();setView("ch");toast("Chaîne ajoutée");return ""
+    if(S.ch.some(c=>c.c===x.id)){setView(view==="feed"?"feed":"ch");toast("Cette chaîne est déjà là");return ""}
+    const c=cleanCh({c:x.id,t:x.snippet.title,a:x.snippet.thumbnails?.default?.url,u:Date.now()});S.ch.push(c);delete S.gone[c.c];save();push();setView(view==="feed"?"feed":"ch");toast("Chaîne ajoutée");return ""
   }catch(e){return e.status===403?"YouTube refuse la demande pour le moment. Réessaie demain.":"Pas de connexion à YouTube. Réessaie."}}
 async function loadCh(c,force){
   const k=vids[c.c];if(k?.busy||(!force&&k&&!k.err&&Date.now()-k.at<18e5))return;vids[c.c]={...k,busy:true,err:""};drawCh();
-  const get=async p=>((await yt("playlistItems",{part:"snippet,contentDetails",maxResults:15,playlistId:p+c.c.slice(2)})).items||[]).filter(x=>x.contentDetails.videoPublishedAt).sort((a,b)=>b.contentDetails.videoPublishedAt.localeCompare(a.contentDetails.videoPublishedAt)).slice(0,5).map(x=>({v:x.contentDetails.videoId,t:x.snippet.title,d:x.contentDetails.videoPublishedAt}));
+  const get=async p=>((await yt("playlistItems",{part:"snippet,contentDetails",maxResults:15,playlistId:p+c.c.slice(2)})).items||[]).filter(x=>x.contentDetails.videoPublishedAt).sort((a,b)=>b.contentDetails.videoPublishedAt.localeCompare(a.contentDetails.videoPublishedAt)).map(x=>({v:x.contentDetails.videoId,t:x.snippet.title,d:x.contentDetails.videoPublishedAt}));
   try{let l=[];try{l=await get("UULF")}catch(e){if(e.status!==404)throw e}   // full videos, without Shorts
     if(!l.length)l=await get("UU");vids[c.c]={at:Date.now(),l}
   }catch(e){vids[c.c]={...k,busy:false,at:Date.now(),l:e.status===404?[]:k?.l||[],err:e.status===404?"":e.status===403?"YouTube refuse la demande pour le moment. Réessaie demain.":"Pas de connexion à YouTube."}}
-  try{localStorage.setItem(KEY+"-videos",JSON.stringify(vids))}catch(e){}drawCh()}
-const ago=d=>{const n=(Date.parse(d)-Date.now())/864e5,f=new Intl.RelativeTimeFormat("fr",{numeric:"auto"}),a=-n;return a<1?f.format(Math.round(n*24),"hour"):a<30?f.format(Math.round(n),"day"):a<365?f.format(Math.round(n/30),"month"):f.format(Math.round(n/365),"year")};
+  try{localStorage.setItem(KEY+"-videos2",JSON.stringify(vids))}catch(e){}drawCh()}
+const ago=d=>{const n=(Date.parse(d)-Date.now())/864e5,f=new Intl.RelativeTimeFormat("fr",{numeric:"auto"}),a=-n;return a<1/24?f.format(Math.min(-1,Math.round(n*1440)),"minute"):a<1?f.format(Math.round(n*24),"hour"):a<30?f.format(Math.round(n),"day"):a<365?f.format(Math.round(n/30),"month"):f.format(Math.round(n/365),"year")};
+function videoRow(i,list,sub){const li=el("li",i.v===cur?"on":""),go=el("button","go"),g=el("img"),tx=el("span"),b=el("button","plus"),has=S.items.some(x=>x.v===i.v);
+      g.src="https://i.ytimg.com/vi/"+i.v+"/mqdefault.jpg";g.alt="";g.loading="lazy";tx.append(el("span","t",i.t),el("span","b",sub));go.append(g,tx);go.dataset.k="g:"+i.v;b.dataset.k="p:"+i.v;go.onclick=()=>{fails=0;Q=list;start(i)};
+      b.textContent=has?"Ajouté":"Ajouter";b.disabled=has;b.setAttribute("aria-label",(has?"Déjà ajouté : ":"Ajouter ")+i.t);b.onclick=()=>choose(i);li.append(go,b);return li}
+// Every channel's videos together, the newest first
+function drawFeed(){
+  if(!S.ch.length)return $("chs").replaceChildren();
+  const seen=new Set(),l=S.ch.flatMap(c=>(vids[c.c]?.l||[]).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d}))).filter(x=>!seen.has(x.v)&&seen.add(x.v)).sort((a,b)=>Date.parse(b.d)-Date.parse(a.d)).slice(0,100);
+  const box=el("section","ch"),h=el("header"),rf=el("button","more"),busy=S.ch.some(c=>vids[c.c]?.busy),bad=S.ch.filter(c=>vids[c.c]?.err);
+  rf.setAttribute("aria-label","Actualiser le fil");rf.dataset.k="r:feed";rf.innerHTML='<svg viewBox="0 0 24 24"><path d="M17.600 6.400A8 8 0 1 0 19.700 14h-2.100a6 6 0 1 1-1.400-6.200L13 11h7V4z"/></svg>';rf.onclick=()=>S.ch.forEach(c=>loadCh(c,true));
+  h.append(el("h2","","Dernières vidéos"),rf);box.append(h);
+  if(bad.length)box.append(el("p","",vids[bad[0].c].err+" ("+bad.map(c=>c.t).join(", ")+")"));
+  if(!l.length)box.append(el("p","",busy?"Chargement…":"Aucune vidéo publique."));
+  const ul=el("ul");ul.append(...l.map(i=>videoRow(i,l,i.b+" · "+ago(i.d))));box.append(ul);$("chs").replaceChildren(box)}
 function drawCh0(){
-  $("views").hidden=!hasYT;const on=view==="ch"&&hasYT;$("vLib").setAttribute("aria-pressed",!on);$("vCh").setAttribute("aria-pressed",on);
-  $("chs").hidden=!on;$("list").hidden=on;$("q").hidden=on;$("add").textContent=on?"Ajouter une chaîne":"Ajouter";if(!on)return;$("chips").hidden=true;$("empty").hidden=S.ch.length>0;
-  if(!S.ch.length)$("empty").replaceChildren(el("b","","Aucune chaîne"),document.createTextNode("Colle le lien d'une chaîne YouTube avec le bouton Ajouter. Ses 5 dernières vidéos s'afficheront ici."));
-  $("chs").replaceChildren(...S.ch.map(c=>{const k=vids[c.c],box=el("section","ch"),h=el("header"),im=el("img"),rf=el("button","more"),rm=el("button","more"),l=(k?.l||[]).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d}));
+  $("views").hidden=!hasYT;const on=view!=="lib"&&hasYT;$("vLib").setAttribute("aria-pressed",!on);$("vCh").setAttribute("aria-pressed",on&&view==="ch");$("vFeed").setAttribute("aria-pressed",on&&view==="feed");
+  $("chs").hidden=!on;$("list").hidden=on;$("q").hidden=on;$("add").hidden=view==="feed"&&S.ch.length>0;$("add").textContent=on?"Ajouter une chaîne":"Ajouter";if(!on)return;$("chips").hidden=true;$("empty").hidden=S.ch.length>0;
+  if(!S.ch.length)$("empty").replaceChildren(el("b","","Aucune chaîne"),document.createTextNode("Colle le lien d'une chaîne YouTube avec le bouton Ajouter. Ses dernières vidéos s'afficheront ici."));
+  if(view==="feed")return drawFeed();
+  $("chs").replaceChildren(...S.ch.map(c=>{const k=vids[c.c],box=el("section","ch"),h=el("header"),im=el("img"),rf=el("button","more"),rm=el("button","more"),l=(k?.l||[]).slice(0,5).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d}));
     im.alt="";if(c.a)im.src=c.a;im.referrerPolicy="no-referrer";
     rf.setAttribute("aria-label","Actualiser "+c.t);rf.innerHTML='<svg viewBox="0 0 24 24"><path d="M17.600 6.400A8 8 0 1 0 19.700 14h-2.100a6 6 0 1 1-1.400-6.200L13 11h7V4z"/></svg>';rf.onclick=()=>loadCh(c,true);
     rf.dataset.k="r:"+c.c;rm.dataset.k="x:"+c.c;rm.setAttribute("aria-label","Retirer la chaîne "+c.t);rm.innerHTML='<svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg>';
     rm.onclick=()=>{S.ch=S.ch.filter(x=>x!==c);S.gone[c.c]=Date.now();save();push();draw();toast("Chaîne retirée","Annuler",()=>{c.u=Date.now();delete S.gone[c.c];S.ch.push(c);save();push();draw()})};
     h.append(im,el("h2","",c.t||"Chaîne"),rf,rm);box.append(h);
     if(k?.err)box.append(el("p","",k.err));else if(!l.length)box.append(el("p","",k&&!k.busy?"Aucune vidéo publique.":"Chargement…"));
-    const ul=el("ul");ul.append(...l.map(i=>{const li=el("li",i.v===cur?"on":""),go=el("button","go"),g=el("img"),tx=el("span"),b=el("button","plus"),has=S.items.some(x=>x.v===i.v);
-      g.src="https://i.ytimg.com/vi/"+i.v+"/mqdefault.jpg";g.alt="";g.loading="lazy";tx.append(el("span","t",i.t),el("span","b",ago(i.d)));go.append(g,tx);go.dataset.k="g:"+i.v;b.dataset.k="p:"+i.v;go.onclick=()=>{fails=0;Q=l;start(i)};
-      b.textContent=has?"Ajouté":"Ajouter";b.disabled=has;b.setAttribute("aria-label",(has?"Déjà ajouté : ":"Ajouter ")+i.t);b.onclick=()=>choose(i);li.append(go,b);return li}));
+    const ul=el("ul");ul.append(...l.map(i=>videoRow(i,l,ago(i.d))));
     box.append(ul);return box}))}
-function setView(v){view=v;draw();if(v==="ch")S.ch.forEach(c=>loadCh(c))}
-$("vLib").onclick=()=>setView("lib");$("vCh").onclick=()=>setView("ch");
+const loadAll=()=>{if(view!=="lib"&&!document.hidden)S.ch.forEach(c=>loadCh(c))};
+function setView(v){view=v;draw();$("main").scrollTop=0;loadAll()}
+setInterval(loadAll,6e5);document.addEventListener("visibilitychange",loadAll);
+$("vLib").onclick=()=>setView("lib");$("vCh").onclick=()=>setView("ch");$("vFeed").onclick=()=>setView("feed");
 function choose(i){pick=i;$("pNew").value="";const dirs=[...new Set(S.items.map(x=>x.f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   $("picks").replaceChildren(...["",...dirs].map(d=>{const b=el("button","",d||"Sans dossier");b.onclick=()=>keep(d);return b}));$("dPick").showModal()}
 function keep(d){const i=pick;$("dPick").close();if(!i||S.items.some(x=>x.v===i.v))return;const n=clean({...i,f:d,o:Date.now()});S.items.unshift(n);change(n);draw();toast(d?"Ajouté dans "+d:"Ajouté à ta bibliothèque")}
@@ -229,7 +243,7 @@ async function pull(){
         if(x.d){if(n>=0)S.ch.splice(n,1);S.gone[k]=x.u}else{const c=cleanCh(x);if(!c||c.c!==k)continue;delete S.gone[k];n<0?S.ch.push(c):Object.assign(S.ch[n],c)}hit=true;continue}
       const n=S.items.findIndex(i=>idOf(i)===k),mine=Math.max(n<0?0:S.items[n].u,S.gone[k]||0);if(!x||!(x.u>mine))continue;
       if(x.d){if(n>=0)S.items.splice(n,1);S.gone[k]=x.u;hit=true}else{const c=clean(x);if(!c||idOf(c)!==k)continue;delete S.gone[k];n<0?S.items.push(c):Object.assign(S.items[n],c);hit=true}}
-    if(hit){S.items.sort((a,b)=>b.o-a.o);save();draw();if(view==="ch")S.ch.forEach(c=>loadCh(c))}
+    if(hit){S.items.sort((a,b)=>b.o-a.o);save();draw();loadAll()}
     const out=Object.fromEntries(Object.entries(wire()).filter(([k,x])=>x.u>(far[k]?.u||0)));
     if(Object.keys(out).length){const w=await fetch(at("lib/"+S.lib),{method:"PATCH",body:JSON.stringify(out)});if(!w.ok)throw 0}
     note("Bibliothèque partagée entre tes appareils");
@@ -256,7 +270,7 @@ $("dTv").addEventListener("close",endPair);
 let keyMode=false,lastK=null;
 const box=()=>document.querySelector("dialog[open]")||document.body;
 const setKeys=on=>{keyMode=on;document.body.classList.toggle("keys",on)};
-const spots=()=>[...box().querySelectorAll("button,input")].filter(e=>!e.disabled&&e.type!=="file"&&e.offsetParent!==null||["add"].includes(e.id)&&box()===document.body||e.closest("#toast:not([hidden])")&&!e.hidden&&box()===document.body);
+const spots=()=>[...box().querySelectorAll("button,input")].filter(e=>!e.disabled&&e.type!=="file"&&e.offsetParent!==null||e.id==="add"&&!e.hidden&&box()===document.body||e.closest("#toast:not([hidden])")&&!e.hidden&&box()===document.body);
 let row=null;   // the last song in focus, by id and place
 const rowSpot=()=>{const g=[...document.querySelectorAll(".go")].filter(x=>x.offsetParent);return row&&(g.find(x=>x.dataset.k===row.k)||g[Math.min(row.n,g.length-1)])||g[0]};
 function go2(e,to){if(!to)return;const g=to.closest("li")?.querySelector(".go");if(g)row={k:g.dataset.k,n:[...document.querySelectorAll(".go")].filter(x=>x.offsetParent).indexOf(g)};e?.preventDefault();to.focus({preventScroll:true});lastK=to;if(to.closest("#main,dialog"))to.scrollIntoView({block:"nearest",inline:"nearest"})}
