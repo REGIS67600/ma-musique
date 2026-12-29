@@ -45,7 +45,8 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 .err{color:#ffa7a0;min-height:22px;margin:8px 0 0}
 #views{display:flex;gap:8px;margin-top:10px}#views button{flex:1 1 auto;padding:0 10px}#views [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}
 .ch{margin:16px 0 0}.ch header{display:flex;align-items:center;gap:10px}.ch header img{width:40px;height:40px;border-radius:50%;background:var(--line)}.ch h2{flex:1;font-size:18px;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.ch p{color:var(--soft);margin:8px 0}.plus{flex:none;background:var(--hot);color:var(--onhot);font-weight:700;padding:0 14px;font-size:15px}.plus[disabled]{background:none;color:var(--soft);font-weight:400;cursor:default}
+.ch p{color:var(--soft);margin:8px 0}.plus{flex:none;background:var(--hot);color:var(--onhot);font-weight:700;padding:0 14px;font-size:15px}.side{flex:none;display:flex;flex-direction:column;gap:6px;align-items:stretch;padding:6px 0}.side button{min-height:40px}.syn{background:var(--line);padding:0 12px;font-size:14px}#dSyn ol{margin:0;padding-left:22px}#dSyn li{display:list-item;margin:8px 0}
+.plus[disabled]{background:none;color:var(--soft);font-weight:400;cursor:default}
 #picks{display:flex;flex-wrap:wrap;gap:8px}#picks button{background:var(--line)}
 .keys :focus{outline:4px solid var(--hot);outline-offset:3px}.keys .hot:focus,.keys .plus:focus{outline-color:var(--ink)}.keys .go:focus{outline-offset:-2px;background:var(--line)}
 #main{scroll-padding:70px 0 120px}
@@ -76,7 +77,8 @@ body.idle{display:flex;max-width:900px}
 <button id="add" class="hot">Ajouter</button>
 <dialog id="dAdd"><form id="fAdd"><h2 id="hAdd">Ajouter un lien YouTube</h2><input id="link" inputmode="url" autocomplete="off" placeholder="Colle le lien ici" aria-label="Lien YouTube"><p class="err" id="eAdd" role="alert"></p><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
 <dialog id="dPick"><h2>Dans quel dossier ?</h2><div id="picks"></div><form id="fPick"><label for="pNew">Ou un nouveau dossier</label><input id="pNew" maxlength="40" placeholder="Nom du dossier"><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
-<dialog id="dEdit"><form id="fEdit"><h2>Modifier</h2><label for="eT">Titre</label><input id="eT" maxlength="150"><label for="eB">Artiste</label><input id="eB" maxlength="100"><label for="eF">Dossier</label><input id="eF" list="dirs" maxlength="40" placeholder="Aucun dossier"><datalist id="dirs"></datalist><div class="row"><button type="button" id="del">Supprimer</button><button class="hot">Enregistrer</button></div></form></dialog>
+<dialog id="dSyn"><h2>Synthèse avec NotebookLM</h2><p class="b" id="synT"></p><p id="synMsg" role="status"></p><ol><li>Dans NotebookLM, crée un carnet, choisis YouTube et colle le lien.</li><li>Reviens ici, copie la consigne et colle-la dans le carnet.</li></ol><div class="row"><button id="synGo" class="hot">Ouvrir NotebookLM</button><button id="synAsk">Copier la consigne</button><button id="synLink">Copier le lien</button><button type="button" data-x>Fermer</button></div></dialog>
+<dialog id="dEdit"><form id="fEdit"><h2>Modifier</h2><label for="eT">Titre</label><input id="eT" maxlength="150"><label for="eB">Artiste</label><input id="eB" maxlength="100"><label for="eF">Dossier</label><input id="eF" list="dirs" maxlength="40" placeholder="Aucun dossier"><datalist id="dirs"></datalist><div class="row"><button type="button" id="edSyn">Synthèse</button><button type="button" id="del">Supprimer</button><button class="hot">Enregistrer</button></div></form></dialog>
 <dialog id="dSave"><h2>Sauvegarde</h2><p>Garde une copie de tes liens de temps en temps.</p><div class="row"><button id="exp" class="hot">Enregistrer une copie</button><button id="imp">Restaurer une copie</button><button type="button" data-x>Fermer</button></div><input id="file" type="file" accept=".json,application/json" hidden></dialog>
 <dialog id="dTv"><h2>Relier la télé</h2><div id="tvPick"><p>Tu es sur quel appareil ?</p><div class="row"><button id="isPhone" class="hot">Mon téléphone</button><button id="isTv">La télé</button></div></div>
 <form id="tvPhone" hidden><label for="pin">Code affiché sur la télé</label><input id="pin" inputmode="numeric" autocomplete="off" maxlength="9"><p class="err" id="ePin" role="alert"></p><div class="row"><button class="hot">Relier</button></div></form>
@@ -185,7 +187,22 @@ async function loadCh(c,force){
 const ago=d=>{const n=(Date.parse(d)-Date.now())/864e5,f=new Intl.RelativeTimeFormat("fr",{numeric:"auto"}),a=-n;return a<1/24?f.format(Math.min(-1,Math.round(n*1440)),"minute"):a<1?f.format(Math.round(n*24),"hour"):a<30?f.format(Math.round(n),"day"):a<365?f.format(Math.round(n/30),"month"):f.format(Math.round(n/365),"year")};
 function videoRow(i,list,sub){const li=el("li",i.v===cur?"on":""),go=el("button","go"),g=el("img"),tx=el("span"),b=el("button","plus"),has=S.items.some(x=>x.v===i.v);
       g.src="https://i.ytimg.com/vi/"+i.v+"/mqdefault.jpg";g.alt="";g.loading="lazy";tx.append(el("span","t",i.t),el("span","b",sub));go.append(g,tx);go.dataset.k="g:"+i.v;b.dataset.k="p:"+i.v;go.onclick=()=>{fails=0;Q=list;start(i)};
-      b.textContent=has?"Ajouté":"Ajouter";b.disabled=has;b.setAttribute("aria-label",(has?"Déjà ajouté : ":"Ajouter ")+i.t);b.onclick=()=>choose(i);li.append(go,b);return li}
+      b.textContent=has?"Ajouté":"Ajouter";b.disabled=has;b.setAttribute("aria-label",(has?"Déjà ajouté : ":"Ajouter ")+i.t);b.onclick=()=>choose(i);const sy=el("button","syn","Synthèse"),sd=el("div","side");sy.dataset.k="s:"+i.v;sy.setAttribute("aria-label","Synthèse de "+i.t);sy.onclick=()=>synth(i);sd.append(b,sy);li.append(go,sd);return li}
+// Summary: NotebookLM does it, the app hands over the link and the question
+const NLM="https://notebooklm.google.com/",ASK=`Fais une synthèse ultra détaillée de cette vidéo, en français, pour quelqu'un qui n'a pas le temps de la regarder.
+1. L'essentiel en 5 phrases.
+2. Le plan complet, partie par partie, dans l'ordre de la vidéo. Pour chaque partie : les idées, les arguments, les exemples, les chiffres et les noms cités.
+3. Les conseils ou étapes à appliquer, s'il y en a.
+4. Les points discutables ou qui restent à vérifier.
+5. Les 10 points à retenir.
+N'ajoute rien qui ne soit pas dans la vidéo.`;
+let syn=null;
+async function copy(text){try{await navigator.clipboard.writeText(text);return true}catch(e){const t=el("textarea"),was=document.activeElement;t.value=text;t.style.cssText="position:fixed;opacity:0";$("dSyn").append(t);t.select();let ok=false;try{ok=document.execCommand("copy")}catch(x){}t.remove();was?.focus?.({preventScroll:true});return ok}}
+const copyLink=async()=>{const u="https://www.youtube.com/watch?v="+syn.v,ok=await copy(u);$("synMsg").textContent=ok?"Lien de la vidéo copié.":"Copie impossible. Le lien : "+u;return ok};
+function synth(i){syn=i;$("synT").textContent=i.t||"Morceau YouTube";$("synMsg").textContent="";$("dSyn").showModal();copyLink()}
+$("synGo").onclick=async()=>{await copyLink();window.open(NLM,"_blank","noopener")};
+$("synLink").onclick=copyLink;
+$("synAsk").onclick=async()=>{$("synMsg").textContent=await copy(ASK)?"Consigne copiée. Colle-la dans le carnet.":"Copie impossible sur cet appareil."};
 // Every channel's videos together, the newest first
 function drawFeed(){
   if(!S.ch.length)return $("chs").replaceChildren();
@@ -218,7 +235,8 @@ function choose(i){pick=i;$("pNew").value="";const dirs=[...new Set(S.items.map(
   $("picks").replaceChildren(...["",...dirs].map(d=>{const b=el("button","",d||"Sans dossier");b.onclick=()=>keep(d);return b}));$("dPick").showModal()}
 function keep(d){const i=pick;$("dPick").close();if(!i||S.items.some(x=>x.v===i.v))return;const n=clean({...i,f:d,o:Date.now()});S.items.unshift(n);change(n);draw();toast(d?"Ajouté dans "+d:"Ajouté à ta bibliothèque")}
 $("fPick").onsubmit=e=>{e.preventDefault();const d=$("pNew").value.trim();d?keep(d):$("pNew").focus()};
-function edit(i){editing=i;$("eT").value=i.t;$("eB").value=i.b;$("eF").value=i.f;$("dEdit").showModal()}
+function edit(i){editing=i;$("eT").value=i.t;$("eB").value=i.b;$("eF").value=i.f;$("edSyn").hidden=!i.v;$("dEdit").showModal()}
+$("edSyn").onclick=()=>{const i=editing;$("dEdit").close();setTimeout(()=>synth(i),60)};
 $("fEdit").onsubmit=e=>{e.preventDefault();editing.t=$("eT").value.trim();editing.b=$("eB").value.trim();editing.f=$("eF").value.trim();change(editing);draw();$("dEdit").close()};
 $("del").onclick=()=>{const i=editing,at=S.items.indexOf(i);S.items.splice(at,1);S.gone[idOf(i)]=Date.now();save();push();draw();$("dEdit").close();toast("Morceau supprimé","Annuler",()=>{S.items.push(i);change(i);draw()})};
 document.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
@@ -276,7 +294,7 @@ const rowSpot=()=>{const g=[...document.querySelectorAll(".go")].filter(x=>x.off
 function go2(e,to){if(!to)return;const g=to.closest("li")?.querySelector(".go");if(g)row={k:g.dataset.k,n:[...document.querySelectorAll(".go")].filter(x=>x.offsetParent).indexOf(g)};e?.preventDefault();to.focus({preventScroll:true});lastK=to;if(to.closest("#main,dialog"))to.scrollIntoView({block:"nearest",inline:"nearest"})}
 function move(e,way){
   const all=spots(),from=all.includes(document.activeElement)?document.activeElement:lastK&&all.includes(lastK)?lastK:null;
-  if(!from)return go2(e,(box()===document.body&&rowSpot())||$("vLib").offsetParent&&$("vLib")||all[0]);
+  if(!from)return go2(e,(box()===document.body&&rowSpot())||box()===document.body&&$("vLib").offsetParent&&$("vLib")||all[0]);
   if(from!==document.activeElement)return go2(e,from);
   const vert=way==="up"||way==="down",a=from.getBoundingClientRect(),inMain=!!from.closest("#main");
   let c=all.filter(x=>x!==from).map(x=>({x,r:x.getBoundingClientRect()}));
