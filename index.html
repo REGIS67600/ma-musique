@@ -52,6 +52,11 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 .card .pic img{width:100%;height:100%;border-radius:0;background:none;display:block}.dur{position:absolute;right:8px;bottom:8px;background:#000c;color:#fff;border-radius:6px;padding:2px 7px;font-size:14px;font-weight:600}
 .pic.pl{display:grid!important;place-items:center;color:var(--soft);font-size:20px;font-weight:700}
 .tx{display:grid!important;grid-template-columns:minmax(0,1fr);gap:4px 10px;padding:12px 14px}.tx.av{grid-template-columns:36px minmax(0,1fr)}.tx.av img{grid-row:1/3;width:36px;height:36px;border-radius:50%}.card .t{font-size:17px;line-height:1.3}
+.strip{display:flex;gap:14px;overflow-x:auto;scrollbar-width:none;padding:16px 6px 4px;margin:0 -6px}.strip::-webkit-scrollbar{display:none}
+.strip button{flex:none;width:76px;background:none;padding:4px 0;border-radius:14px;font-size:13px;color:var(--soft)}.strip .av2{position:relative;display:grid;place-items:center;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;background:var(--line);font-size:22px;font-weight:700;color:var(--ink)}
+.strip img{width:64px;height:64px;border-radius:50%;object-fit:cover}.strip .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.strip [aria-pressed=true]{color:var(--ink);font-weight:700}.strip [aria-pressed=true] .av2{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot)}
+.dot{position:absolute;right:0;bottom:0;width:18px;height:18px;border-radius:50%;background:#4aa8ff;border:3px solid var(--bg)}
 #list .tx{padding-right:56px}#list .more{position:absolute;right:6px;bottom:10px}
 .acts{display:flex;gap:6px;width:100%;padding:0 10px 12px}.acts button{flex:1 1 auto;min-height:40px;padding:0 8px;font-size:14px;background:var(--line);white-space:nowrap}.acts .plus:not([disabled]){background:var(--hot)}.acts button[disabled]{background:none;color:var(--soft)}
 .themes,#chips{scrollbar-width:none}.themes::-webkit-scrollbar,#chips::-webkit-scrollbar{display:none}
@@ -124,13 +129,13 @@ const queue=()=>{if(Q&&Q.some(i=>idOf(i)===cur))return Q;const a=S.items.filter(
 // The sharp picture does not exist for every video: YouTube then sends a tiny grey one
 const pics={};
 function pic(v,s){const w=el("span","pic"),im=el("img"),u=n=>"https://i.ytimg.com/vi/"+v+"/"+n+".jpg";im.alt="";im.loading="lazy";
-  const low=()=>{if(pics[v]===2)return;pics[v]=2;im.src=u("hqdefault")};im.onload=()=>{if(im.naturalWidth<=120&&pics[v]!==2)low()};im.onerror=low;im.src=u(pics[v]===2?"hqdefault":"hq720");w.append(im);
+  let last=pics[v]===2;const low=()=>{if(last)return;last=true;pics[v]=2;im.src=u("hqdefault")};im.onload=()=>{if(im.naturalWidth<=120)low()};im.onerror=low;im.src=u(last?"hqdefault":"hq720");w.append(im);
   if(s>0){const h=Math.floor(s/3600),m=Math.floor(s%3600/60),p=x=>String(x).padStart(2,"0");w.append(el("span","dur",(h?h+":"+p(m):m)+":"+p(s%60)))}return w}
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
 const holdFocus=f=>{const a=document.activeElement,k=a?.dataset?.k,g=[...document.querySelectorAll(".go")],n=a?.closest?.("li")?g.indexOf(a.closest("li").querySelector(".go")):-1;f();
   if(!k||a.isConnected)return;const same=[...document.querySelectorAll("[data-k]")].find(x=>x.dataset.k===k&&!x.disabled)||[...document.querySelectorAll("[data-k]")].find(x=>x.dataset.k==="g:"+k.slice(2));
   const h=[...document.querySelectorAll(".go")];(same||h[Math.min(Math.max(n,0),h.length-1)])?.focus({preventScroll:true})};
-const draw=()=>holdFocus(draw0),drawCh=()=>holdFocus(drawCh0);
+const draw=()=>holdFocus(draw0),drawCh=()=>holdFocus(()=>{const q=[".strip",".themes"],x=q.map(k=>$("chs").querySelector(k)?.scrollLeft||0);drawCh0();q.forEach((k,n)=>{const e=$("chs").querySelector(k);if(e)e.scrollLeft=x[n]})});
 function draw0(){
   const dirs=[...new Set(S.items.map(i=>i.f).filter(Boolean))].sort((a,b)=>a.localeCompare(b,"fr"));
   if(dir&&!dirs.includes(dir))dir="";
@@ -196,8 +201,8 @@ const chanOf=t=>{const m=String(t).match(/youtube\.com\/(?:channel\/(UC[\w-]{22}
 async function yt(path,q){const r=await fetch("https://www.googleapis.com/youtube/v3/"+path+"?"+new URLSearchParams({...q,key:YT_KEY}));if(!r.ok){const e=new Error("yt");e.status=r.status;throw e}return r.json()}
 async function addChan(t,stay){
   try{const d=await yt("channels",{part:"snippet",...chanOf(t)}),x=d.items?.[0];if(!x)return "Chaîne introuvable. Ouvre la chaîne dans YouTube, touche Partager et copie le lien.";
-    if(S.ch.some(c=>c.c===x.id)){setView(view==="feed"?"feed":"ch");toast("Cette chaîne est déjà là");return ""}
-    const c=cleanCh({c:x.id,t:x.snippet.title,a:x.snippet.thumbnails?.default?.url,u:Date.now()});S.ch.push(c);delete S.gone[c.c];save();push();if(stay){draw();loadCh(c);toast(c.t+" : chaîne suivie")}else{setView(view==="feed"?"feed":"ch");toast("Chaîne ajoutée")};return ""
+    if(S.ch.some(c=>c.c===x.id)){chan=x.id;setView("ch");toast("Cette chaîne est déjà là");return ""}
+    const c=cleanCh({c:x.id,t:x.snippet.title,a:x.snippet.thumbnails?.default?.url,u:Date.now()});S.ch.push(c);delete S.gone[c.c];save();push();if(stay){draw();loadCh(c);toast(c.t+" : chaîne suivie")}else{chan=c.c;setView("ch");toast("Chaîne ajoutée")};return ""
   }catch(e){return e.status===403?"YouTube refuse la demande pour le moment. Réessaie demain.":"Pas de connexion à YouTube. Réessaie."}}
 async function loadCh(c,force){
   const k=vids[c.c];if(k?.busy||(!force&&k&&!k.err&&Date.now()-k.at<18e5))return;vids[c.c]={...k,busy:true,err:""};drawCh();
@@ -285,13 +290,28 @@ function editThemes(){$("eTh").textContent="";$("thN").value="";listThemes();$("
 function listThemes(){$("thL").replaceChildren(...S.home.th.map(x=>{const li=el("li"),b=el("button","more");b.setAttribute("aria-label","Retirer le thème "+x.n);b.innerHTML='<svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg>';b.onclick=()=>{S.home.th=S.home.th.filter(y=>y!==x);saveHome();listThemes();$("thN").focus()};li.append(el("span","",x.n),b);return li}))}
 $("fTh").onsubmit=e=>{e.preventDefault();const n=$("thN").value.trim();if(!n)return;if(S.home.th.length>=12)return $("eTh").textContent="12 thèmes au maximum.";if(S.home.th.some(x=>x.n.toLowerCase()===n.toLowerCase()))return $("eTh").textContent="Ce thème existe déjà.";S.home.th.push({n,q:n,l:""});saveHome();$("thN").value="";$("eTh").textContent="";listThemes()};
 $("dTh").addEventListener("close",()=>{if(missing().length)loadHome();else drawCh()});
+// The band of channels: newest first, a blue dot for videos not seen yet on this device
+let chan="",seen={};
+try{seen=JSON.parse(localStorage.getItem(KEY+"-vu"))||{}}catch(e){}
+const newest=c=>Math.max(0,...(vids[c]?.l||[]).map(x=>Date.parse(x.d)||0)),fresh2=c=>newest(c)>(seen[c]||Date.now()-1728e5);
+function markSeen(c){const n=newest(c);if(n&&n>(seen[c]||0)){seen[c]=n;try{localStorage.setItem(KEY+"-vu",JSON.stringify(seen))}catch(e){}}}
+function strip(){
+  const w=el("nav","strip");w.setAttribute("aria-label","Mes chaînes");
+  const one=(id,name,a,dot)=>{const b=el("button"),v=el("span","av2",a?"":id?(name||"?")[0].toUpperCase():"");
+    if(!id)v.innerHTML='<svg viewBox="0 0 24 24" style="width:30px;height:30px"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>';
+    if(a){const im=el("img");im.src=a;im.alt="";im.referrerPolicy="no-referrer";im.onerror=()=>im.replaceWith((name||"?")[0].toUpperCase());v.append(im)}
+    if(dot)v.append(el("span","dot"));b.append(v,el("span","nm",name));b.dataset.k="c:"+id;b.setAttribute("aria-pressed",id===chan);b.setAttribute("aria-label",(id?name:"Toutes les chaînes")+(dot?", nouvelle vidéo":""));
+    b.onclick=()=>{chan=id;drawCh();$("main").scrollTop=0;const x=[...document.querySelectorAll(".strip button")].find(e=>e.dataset.k==="c:"+id);x?.scrollIntoView({block:"nearest",inline:"center"})};return b};
+  w.append(one("","Tout"),...[...S.ch].sort((a,b)=>newest(b.c)-newest(a.c)).map(c=>one(c.c,c.t||"Chaîne",c.a,c.c!==chan&&fresh2(c.c))));return w}
 function drawCh0(){
   $("views").hidden=!hasYT;const on=view!=="lib"&&hasYT;$("vLib").setAttribute("aria-pressed",!on);$("vCh").setAttribute("aria-pressed",on&&view==="ch");$("vFeed").setAttribute("aria-pressed",on&&view==="feed");
   $("chs").hidden=!on;$("list").hidden=on;$("q").hidden=on;$("add").hidden=view==="home"||view==="feed"&&S.ch.length>0;$("vHome").setAttribute("aria-pressed",on&&view==="home");$("add").textContent=on?"Ajouter une chaîne":"Ajouter";if(!on)return;$("chips").hidden=true;$("empty").hidden=S.ch.length>0||view==="home";
   if(!S.ch.length&&view!=="home")$("empty").replaceChildren(el("b","","Aucune chaîne"),document.createTextNode("Colle le lien d'une chaîne YouTube avec le bouton Ajouter. Ses dernières vidéos s'afficheront ici."));
   if(view==="home")return drawHome();
   if(view==="feed")return drawFeed();
-  $("chs").replaceChildren(...S.ch.map(c=>{const k=vids[c.c],box=el("section","ch"),h=el("header"),im=el("img"),rf=el("button","more"),rm=el("button","more"),l=(k?.l||[]).slice(0,5).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d,s:x.s||0}));
+  if(chan&&!S.ch.some(c=>c.c===chan))chan="";
+  if(chan)markSeen(chan);
+  $("chs").replaceChildren(...(S.ch.length?[strip()]:[]),...S.ch.filter(c=>!chan||c.c===chan).map(c=>{const k=vids[c.c],box=el("section","ch"),h=el("header"),im=el("img"),rf=el("button","more"),rm=el("button","more"),l=(k?.l||[]).slice(0,chan?15:5).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d,s:x.s||0}));
     im.alt="";if(c.a)im.src=c.a;im.referrerPolicy="no-referrer";
     rf.setAttribute("aria-label","Actualiser "+c.t);rf.innerHTML='<svg viewBox="0 0 24 24"><path d="M17.600 6.400A8 8 0 1 0 19.700 14h-2.100a6 6 0 1 1-1.400-6.200L13 11h7V4z"/></svg>';rf.onclick=()=>loadCh(c,true);
     rf.dataset.k="r:"+c.c;rm.dataset.k="x:"+c.c;rm.setAttribute("aria-label","Retirer la chaîne "+c.t);rm.innerHTML='<svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg>';
@@ -371,6 +391,8 @@ function move(e,way){
   const all=spots(),from=all.includes(document.activeElement)?document.activeElement:lastK&&all.includes(lastK)?lastK:null;
   if(!from)return go2(e,(box()===document.body&&rowSpot())||box()===document.body&&$("vLib").offsetParent&&$("vLib")||all[0]);
   if(from!==document.activeElement)return go2(e,from);
+  if(way==="down"&&from.closest("#views")){const b=$("chs").offsetParent&&document.querySelector(".strip [aria-pressed=true]");if(b)return go2(e,b)}
+  const band=from.closest(".strip,.themes,#chips");if(band&&!(way==="up"||way==="down")){const n=way==="right"?from.nextElementSibling:from.previousElementSibling;if(n)return go2(e,n)}
   // the menu sits on the card itself
   const li=from.closest("#list li");if(li){const g=li.querySelector(".go"),m=li.querySelector(".more");if(way==="right"&&from===g)return go2(e,m);if(way==="left"&&from===m)return go2(e,g)}
   const vert=way==="up"||way==="down",a=from.getBoundingClientRect(),inMain=!!from.closest("#main");
@@ -380,7 +402,7 @@ function move(e,way){
   c=c.filter(({r})=>gap(r)>-6);
   if(inMain){const inside=c.filter(({x})=>x.closest("#main"));if(inside.length&&(vert||way==="right"))c=inside;else if(way==="right")return go2(e,all.find(x=>x.id==="add"))}
   const score=r=>{const cross=vert?Math.max(0,r.left-a.right,a.left-r.right):Math.max(0,r.top-a.bottom,a.top-r.bottom),mid=vert?Math.abs(r.left-a.left):Math.abs((r.top+r.bottom-a.top-a.bottom)/2);return Math.max(0,gap(r))+cross*3+mid*.1};
-  c.sort((m,n)=>score(m.r)-score(n.r));e.preventDefault();let to=c[0]?.x;if(vert&&to&&!from.closest("li"))to=to.closest("li")?.querySelector(".go")||to;go2(e,to)}
+  c.sort((m,n)=>score(m.r)-score(n.r));e.preventDefault();let to=c[0]?.x;if(vert&&to&&!from.closest("li"))to=to.closest("li")?.querySelector(".go")||to;if(vert&&to&&!band)to=to.closest(".strip,.themes,#chips")?.querySelector("[aria-pressed=true]")||to;go2(e,to)}
 addEventListener("keydown",e=>{
   const way={ArrowUp:"up",ArrowDown:"down",ArrowLeft:"left",ArrowRight:"right"}[e.key]||(e.key==="Unidentified"&&{37:"left",38:"up",39:"right",40:"down"}[e.keyCode]);
   if(way){const t=e.target;if((way==="left"||way==="right")&&t.matches?.("input")&&t.value)return;if(e.ctrlKey||e.altKey||e.metaKey||e.shiftKey)return;setKeys(true);return move(e,way)}
