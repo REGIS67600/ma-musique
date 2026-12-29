@@ -63,6 +63,7 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 #nowrow{display:flex;align-items:center;justify-content:center;gap:10px}#fol{flex:none;min-height:36px;padding:0 14px;font-size:14px;font-weight:700;background:var(--line)}#fol[disabled]{background:none;color:var(--soft);font-weight:400;padding:0 4px}
 .themes,#chips{scrollbar-width:none}.themes::-webkit-scrollbar,#chips::-webkit-scrollbar{display:none}
 .themes{display:flex;gap:8px;overflow-x:auto;padding:10px 4px}.themes button{flex:none;font-size:15px}.themes [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}.ch header .txt{flex:none;font-size:15px}
+.ck{display:flex!important;align-items:center;gap:10px;color:var(--ink)!important;font-size:16px!important}.ck input{width:24px;height:24px;flex:none;accent-color:var(--hot)}#thL .lg{font-size:13px;min-height:38px;padding:0 12px;background:var(--line);white-space:nowrap}#thL .lg[aria-pressed=true]{color:var(--hot)}
 #thL li{padding:4px 0}#thL span{flex:1;overflow-wrap:anywhere}
 .plus[disabled]{background:none;color:var(--soft);font-weight:400;cursor:default}
 #picks{display:flex;flex-wrap:wrap;gap:8px}#picks button{background:var(--line)}
@@ -95,7 +96,7 @@ body.idle{display:flex;max-width:1240px}.idle #list,.idle #chs ul{display:grid;g
 <p id="sync" role="status" hidden></p><div id="chips"></div><ul id="list"></ul><div id="chs" hidden></div><div id="empty"></div></div>
 <button id="add" class="hot">Ajouter</button>
 <dialog id="dAdd"><form id="fAdd"><h2 id="hAdd">Ajouter un lien YouTube</h2><input id="link" inputmode="url" autocomplete="off" placeholder="Colle le lien ici" aria-label="Lien YouTube"><p class="err" id="eAdd" role="alert"></p><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
-<dialog id="dTh"><h2>Mes thèmes</h2><ul id="thL"></ul><form id="fTh"><label for="thN">Nouveau thème</label><input id="thN" maxlength="80" placeholder="Exemple : concert jazz"><p class="err" id="eTh" role="alert"></p><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
+<dialog id="dTh"><h2>Mes thèmes</h2><ul id="thL"></ul><form id="fTh"><label for="thN">Nouveau thème</label><input id="thN" maxlength="80" placeholder="Exemple : concert jazz"><label class="ck"><input type="checkbox" id="thF" checked> Vidéos en français seulement</label><p class="err" id="eTh" role="alert"></p><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
 <dialog id="dPick"><h2>Dans quel dossier ?</h2><div id="picks"></div><form id="fPick"><label for="pNew">Ou un nouveau dossier</label><input id="pNew" maxlength="40" placeholder="Nom du dossier"><div class="row"><button type="button" data-x>Fermer</button><button class="hot">Ajouter</button></div></form></dialog>
 <dialog id="dSyn"><h2>Synthèse avec NotebookLM</h2><p class="b" id="synT"></p><p id="synMsg" role="status"></p><ol><li>Dans NotebookLM, crée un carnet, choisis YouTube et colle le lien.</li><li>Reviens ici, copie la consigne et colle-la dans le carnet.</li></ol><div class="row"><button id="synGo" class="hot">Ouvrir NotebookLM</button><button id="synAsk">Copier la consigne</button><button id="synLink">Copier le lien</button><button type="button" data-x>Fermer</button></div></dialog>
 <dialog id="dEdit"><form id="fEdit"><h2>Modifier</h2><label for="eT">Titre</label><input id="eT" maxlength="150"><label for="eB">Artiste</label><input id="eB" maxlength="100"><label for="eF">Dossier</label><input id="eF" list="dirs" maxlength="40" placeholder="Aucun dossier"><datalist id="dirs"></datalist><div class="row"><button type="button" id="edSyn">Synthèse</button><button type="button" id="del">Supprimer</button><button class="hot">Enregistrer</button></div></form></dialog>
@@ -111,8 +112,10 @@ const DB="https://ma-musique-f5803-default-rtdb.europe-west1.firebasedatabase.ap
 const YT_KEY="AIzaSyCyQ_xKrgZ2MS_9HeReVqoHH7kkmVhXL-M",hasYT=YT_KEY.startsWith("AIza");
 const $=id=>document.getElementById(id),KEY="ma-musique-v1";
 // Accueil: ideas from YouTube's search, by theme. n = name, q = search words, l = language
-const THEMES=[{n:"Trading",q:"trading stratégie analyse",l:"fr"},{n:"Techno",q:"Charlotte de Witte|Miss Monique|melodic techno live set",l:""},{n:"Santé",q:"santé conseils médecin",l:"fr"},{n:"Spiritualité",q:"spiritualité éveil spirituel|méditation guidée",l:"fr"},{n:"Actualité IA",q:"actualité intelligence artificielle",l:"fr"},{n:"Claude",q:"Claude Anthropic|Claude Code",l:"fr"}];
-const cleanHome=h=>{const a=Array.isArray(h?.th)?h.th:h?.u?Object.values(h.th||{}):THEMES;return{u:+h?.u||0,th:a.filter(x=>x&&x.n&&x.q).slice(0,12).map(x=>({n:String(x.n).slice(0,80),q:String(x.q).slice(0,150),l:x.l==="fr"?"fr":""})),hide:Object.values(h?.hide||{}).filter(x=>typeof x==="string"&&/^[\w-]{11,24}$/.test(x)).slice(-300)}};
+const THEMES=[{n:"Trading",q:"trading stratégie analyse",l:"fr"},{n:"Techno",q:"Charlotte de Witte|Miss Monique|melodic techno live set",l:""},{n:"Santé",q:"santé conseils médecin",l:"fr"},{n:"Spiritualité",q:"spiritualité éveil spirituel|méditation guidée",l:"fr"},{n:"Actualité IA",q:"actualité intelligence artificielle",l:"fr"},{n:"Claude",q:"Claude IA tutoriel français|Claude Code français|Claude Anthropic",l:"fr"}];
+const MUSIC=/musi|music|techno|house|trance|jazz|rock|metal|rap\b|hip.?hop|reggae|blues|classique|opéra|concert|chanson|\bdj\b|playlist|\bmix\b|\blive\b/i;
+// v 2: every theme says whether it is French only; older ones become so, but for music
+const cleanHome=h=>{const old=h?.u&&h.v!==2,a=Array.isArray(h?.th)?h.th:h?.u?Object.values(h.th||{}):THEMES;return{v:2,u:+h?.u||0,th:a.filter(x=>x&&x.n&&x.q).slice(0,12).map(x=>({n:String(x.n).slice(0,80),q:old&&x.q==="Claude Anthropic|Claude Code"?"Claude IA tutoriel français|Claude Code français|Claude Anthropic":String(x.q).slice(0,150),l:x.l==="fr"||old&&!MUSIC.test(x.n+" "+x.q)?"fr":""})),hide:Object.values(h?.hide||{}).filter(x=>typeof x==="string"&&/^[\w-]{11,24}$/.test(x)).slice(-300)}};
 const cleanRes=f=>({u:+f?.u||0,at:+f?.at||0,sig:String(f?.sig||""),l:Object.values(f?.l||{}).filter(x=>x&&/^[\w-]{11}$/.test(x.v)&&/^UC[\w-]{22}$/.test(x.c)).slice(0,200).map(x=>({v:x.v,t:String(x.t||"").slice(0,150),b:String(x.b||"").slice(0,100),c:x.c,d:String(x.d||""),s:+x.s||0,h:String(x.h||"").slice(0,80)}))});
 let S={home:cleanHome(),res:cleanRes(),items:[],ch:[],gone:{},lib:"",shuffle:false,repeat:false};
 const clean=i=>i&&(/^[\w-]{11}$/.test(i.v)||/^[\w-]{10,60}$/.test(i.l))?{v:/^[\w-]{11}$/.test(i.v)?i.v:"",l:/^[\w-]{10,60}$/.test(i.l)?i.l:"",t:String(i.t||"").slice(0,150),b:String(i.b||"").slice(0,100),f:String(i.f||"").slice(0,40),o:+i.o||0,u:+i.u||0}:null;
@@ -253,7 +256,14 @@ function drawFollow(){
   b.onclick=async()=>{b.disabled=true;const m=await addChan("https://www.youtube.com/channel/"+o.c,true);if(m){b.disabled=false;toast(m)}}}
 async function findOwner(i){if(!hasYT||!i.v||i.c||owner[i.v])return;try{await ownerOf(i.v)}catch(e){}if(cur===i.v)drawFollow()}
 let theme="",homeBusy=false,homeErr="";
-const keyOf=x=>x.n+"~"+x.q,missing=()=>{const d=new Set(S.res.sig.split("\n"));return S.home.th.filter(x=>!d.has(keyOf(x)))};
+// Is the video in French? What the maker declared comes first, then the words of title and text
+const FR=/(?<![\p{L}'’])(le|la|les|des|une|un|du|au|aux|dans|pour|avec|sur|vous|nous|je|tu|qui|que|ce|cette|ces|comment|pourquoi|mon|ma|mes|ton|ta|tes|est|et|son|sa|ses|voici|sans|plus|c['’]est|j['’]ai|qu['’]|l['’]|d['’])(?![\p{L}])/giu,
+  XX=/(?<![\p{L}'’])(the|and|of|to|is|are|you|your|how|with|this|that|for|in|what|why|my|der|die|das|und|ist|ich|mit|wie|el|los|las|una|para|con|cómo|como|você|não|gli|che|pou|nan|yo|mwen|gen|bwè|sou|gadé)(?![\p{L}])/giu;
+const hits=(t,re)=>(String(t).match(re)||[]).length;
+function inFrench(n){const t=n.title||"",f=hits(t,FR)+hits(t,/[lcdjnsmt]['’](?=\p{L})|qu['’]/giu),x=hits(t,XX),lang=n.defaultAudioLanguage||"";
+  if(lang&&!/^(fr|zxx|und|mul)/i.test(lang))return false;if(x>f&&x>=2)return false;if(/^fr/i.test(lang))return true;
+  const d=String(n.description||"").slice(0,600),F=f*2+hits(d,FR),X=x*2+hits(d,XX);return F>=2&&F>X}
+const keyOf=x=>x.n+"~"+x.q+"~"+x.l+"2",missing=()=>{const d=new Set(S.res.sig.split("\n"));return S.home.th.filter(x=>!d.has(keyOf(x)))};
 const secs=d=>{const m=String(d).match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0):0};
 const LIKE="Selon ma bibliothèque";
 // 1 search a theme (100 a day in all), then 1 call for the lengths
@@ -267,13 +277,13 @@ async function loadHome(force){
     const by=fresh?[]:[...new Set(S.items.map(i=>i.b).filter(b=>b.length>2))],jobs=(fresh?miss:S.home.th).map(x=>({...x})),done=fresh?S.res.sig.split("\n"):[];
     if(by.length){const a=by.sort(()=>Math.random()-.5).slice(0,3);jobs.push({n:LIKE,q:a.map(x=>x.replace(/[|"-]/g," ")).join("|"),l:""})}
     if(!jobs.length)return;
-    const own=new Set(S.ch.map(c=>c.c)),got=fresh?S.res.l.filter(x=>x.h===LIKE||S.home.th.some(t=>t.n===x.h)):[],had=got.length;let bad=null;
+    const own=new Set(S.ch.map(c=>c.c)),got=fresh?S.res.l.filter(x=>x.h===LIKE||S.home.th.some(t=>t.n===x.h&&!miss.includes(t))):[],had=got.length;let bad=null;
     for(const j of jobs)try{
       const n={};let kept=0;
       // few real videos (mostly Shorts)? look again, over a year and from 4 minutes up
-      for(const more of[{days:30},{days:365,videoDuration:"medium"}]){const{days,...x2}=more,d=await yt("search",{part:"id",type:"video",q:j.q,maxResults:25,order:"relevance",regionCode:"FR",videoEmbeddable:"true",safeSearch:"moderate",publishedAfter:new Date(Date.now()-days*864e5).toISOString().slice(0,19)+"Z",...(j.l?{relevanceLanguage:j.l}:{}),...x2}),ids=(d.items||[]).map(x=>x.id?.videoId).filter(x=>x&&!got.some(g=>g.v===x));
+      for(const more of[{days:30},{days:365,videoDuration:"medium"},...(j.l?[{days:365,videoDuration:"long"}]:[])]){const{days,...x2}=more,d=await yt("search",{part:"id",type:"video",q:j.q,maxResults:50,order:"relevance",regionCode:"FR",videoEmbeddable:"true",safeSearch:"moderate",publishedAfter:new Date(Date.now()-days*864e5).toISOString().slice(0,19)+"Z",...(j.l?{relevanceLanguage:j.l}:{}),...x2}),ids=(d.items||[]).map(x=>x.id?.videoId).filter(x=>x&&!got.some(g=>g.v===x));
         if(ids.length){const v=await yt("videos",{part:"snippet,contentDetails",id:ids.join(",")});
-          for(const x of v.items||[]){const c=x.snippet.channelId,s=secs(x.contentDetails.duration);if(s<=190||own.has(c)||(n[c]||0)>=3)continue;n[c]=(n[c]||0)+1;kept++;got.push({v:x.id,t:x.snippet.title,b:x.snippet.channelTitle,c,d:x.snippet.publishedAt,s,h:j.n})}}
+          for(const x of v.items||[]){const c=x.snippet.channelId,s=secs(x.contentDetails.duration);if(s<=190||own.has(c)||(n[c]||0)>=3||j.l&&!inFrench(x.snippet)||kept>=24)continue;n[c]=(n[c]||0)+1;kept++;got.push({v:x.id,t:x.snippet.title,b:x.snippet.channelTitle,c,d:x.snippet.publishedAt,s,h:j.n})}}
         if(kept>=8)break}
       done.push(keyOf(j));
     }catch(e){bad=e;if(e.status===403||e.status===429)break}
@@ -296,9 +306,9 @@ function drawHome(){
     fo.onclick=async()=>{fo.disabled=true;const m=await addChan("https://www.youtube.com/channel/"+i.c,true);if(m){fo.disabled=false;toast(m)}};
     hi.onclick=()=>{S.home.hide.push(i.v);S.home.hide=S.home.hide.slice(-300);saveHome();drawCh();toast("Vidéo masquée","Annuler",()=>{S.home.hide=S.home.hide.filter(x=>x!==i.v);saveHome();drawCh()})};
     a.append(fo,hi);return li}));box.append(ul);$("chs").replaceChildren(box)}
-function editThemes(){$("eTh").textContent="";$("thN").value="";listThemes();$("dTh").showModal()}
-function listThemes(){$("thL").replaceChildren(...S.home.th.map(x=>{const li=el("li"),b=el("button","more");b.setAttribute("aria-label","Retirer le thème "+x.n);b.innerHTML='<svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg>';b.onclick=()=>{S.home.th=S.home.th.filter(y=>y!==x);saveHome();listThemes();$("thN").focus()};li.append(el("span","",x.n),b);return li}))}
-$("fTh").onsubmit=e=>{e.preventDefault();const n=$("thN").value.trim();if(!n)return;if(S.home.th.length>=12)return $("eTh").textContent="12 thèmes au maximum.";if(S.home.th.some(x=>x.n.toLowerCase()===n.toLowerCase()))return $("eTh").textContent="Ce thème existe déjà.";S.home.th.push({n,q:n,l:""});saveHome();$("thN").value="";$("eTh").textContent="";listThemes()};
+function editThemes(){$("thF").checked=true;$("eTh").textContent="";$("thN").value="";listThemes();$("dTh").showModal()}
+function listThemes(){$("thL").replaceChildren(...S.home.th.map(x=>{const li=el("li"),b=el("button","more");b.setAttribute("aria-label","Retirer le thème "+x.n);b.innerHTML='<svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg>';b.onclick=()=>{S.home.th=S.home.th.filter(y=>y!==x);saveHome();listThemes();$("thN").focus()};const g=el("button","lg",x.l?"Français":"Toutes langues");g.setAttribute("aria-pressed",!!x.l);g.setAttribute("aria-label",x.n+" : "+(x.l?"français seulement":"toutes les langues")+", changer");g.onclick=()=>{const at=[...$("thL").children].indexOf(li);x.l=x.l?"":"fr";saveHome();listThemes();$("thL").children[at]?.querySelector(".lg").focus()};li.append(el("span","",x.n),g,b);return li}))}
+$("fTh").onsubmit=e=>{e.preventDefault();const n=$("thN").value.trim();if(!n)return;if(S.home.th.length>=12)return $("eTh").textContent="12 thèmes au maximum.";if(S.home.th.some(x=>x.n.toLowerCase()===n.toLowerCase()))return $("eTh").textContent="Ce thème existe déjà.";S.home.th.push({n,q:n,l:$("thF").checked?"fr":""});$("thF").checked=true;saveHome();$("thN").value="";$("eTh").textContent="";listThemes()};
 $("dTh").addEventListener("close",()=>{if(missing().length)loadHome();else drawCh()});
 // The band of channels: newest first, a blue dot for videos not seen yet on this device
 let chan="",seen={};
