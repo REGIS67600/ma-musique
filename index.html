@@ -57,8 +57,10 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 .strip img{width:64px;height:64px;border-radius:50%;object-fit:cover}.strip .nm{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .strip [aria-pressed=true]{color:var(--ink);font-weight:700}.strip [aria-pressed=true] .av2{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--hot)}
 .dot{position:absolute;right:0;bottom:0;width:18px;height:18px;border-radius:50%;background:#4aa8ff;border:3px solid var(--bg)}
+#list{margin-top:12px}#chips:not([hidden])+#list{margin-top:4px}
 #list .tx{padding-right:56px}#list .more{position:absolute;right:6px;bottom:10px}
 .acts{display:flex;gap:6px;width:100%;padding:0 10px 12px}.acts button{flex:1 1 auto;min-height:40px;padding:0 8px;font-size:14px;background:var(--line);white-space:nowrap}.acts .plus:not([disabled]){background:var(--hot)}.acts button[disabled]{background:none;color:var(--soft)}
+#nowrow{display:flex;align-items:center;justify-content:center;gap:10px}#fol{flex:none;min-height:36px;padding:0 14px;font-size:14px;font-weight:700;background:var(--line)}#fol[disabled]{background:none;color:var(--soft);font-weight:400;padding:0 4px}
 .themes,#chips{scrollbar-width:none}.themes::-webkit-scrollbar,#chips::-webkit-scrollbar{display:none}
 .themes{display:flex;gap:8px;overflow-x:auto;padding:10px 4px}.themes button{flex:none;font-size:15px}.themes [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}.ch header .txt{flex:none;font-size:15px}
 #thL li{padding:4px 0}#thL span{flex:1;overflow-wrap:anywhere}
@@ -81,7 +83,7 @@ body.idle{display:flex;max-width:1240px}.idle #list,.idle #chs ul{display:grid;g
 }
 </style></head><body class="idle">
 <div id="screen" hidden><div id="yt"></div></div>
-<div id="bar" hidden><div id="now"></div><div id="keys">
+<div id="bar" hidden><div id="nowrow"><div id="now"></div><button id="fol" hidden></button></div><div id="keys">
 <button id="shuf" aria-label="Lecture au hasard"><svg viewBox="0 0 24 24"><path d="M17 3l4 4-4 4V8h-2l-3 4-1.500-2L14 6h3zM3 6h5l9 10v-3l4 4-4 4v-3h-1L7 8H3zM3 16h4l2-2.500 1.300 1.700L8 18H3z"/></svg></button>
 <button id="prev" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M5 5h3v14H5zM20 5v14L9 12z"/></svg></button>
 <button id="play" class="hot" aria-label="Lecture"><svg viewBox="0 0 24 24"><path/></svg></button>
@@ -151,14 +153,14 @@ function draw0(){
     li.append(go,m);return li}));
   $("empty").hidden=a.length>0;$("empty").replaceChildren(el("b","",S.items.length?"Rien trouvé":"Ta bibliothèque est vide"),document.createTextNode(S.items.length?"Essaie un autre mot.":"Colle ton premier lien YouTube avec le bouton Ajouter."));
   const c=curItem();if(c)$("now").textContent=c.t||"Morceau YouTube";
-  drawCh();
+  drawCh();drawFollow();
   $("play").querySelector("path").setAttribute("d",playing?"M6 5h4v14H6zM14 5h4v14h-4z":"M7 4v16l13-8z");$("play").setAttribute("aria-label",playing?"Pause":"Lecture");
   for(const[b,k]of[["shuf","shuffle"],["rep","repeat"]]){$(b).classList.toggle("on",S[k]);$(b).setAttribute("aria-pressed",S[k])}
 }
 // Official YouTube player, always visible
 function load(i){want=null;i.v?player.loadVideoById(i.v):player.loadPlaylist({list:i.l,listType:"playlist"})}
 function start(i){
-  cur=idOf(i);temp=i;$("screen").hidden=$("bar").hidden=false;document.body.classList.remove("idle");
+  cur=idOf(i);temp=i;findOwner(i);$("screen").hidden=$("bar").hidden=false;document.body.classList.remove("idle");
   if(ready)load(i);else{want=i;if(!window.YT&&!document.getElementById("api")){const s=el("script");s.id="api";s.src="https://www.youtube.com/iframe_api";s.onerror=()=>{s.remove();toast("Pas de connexion à YouTube.")};document.head.append(s)}}
   if("mediaSession"in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:i.t||"Morceau YouTube",artist:i.b});
   draw();
@@ -191,17 +193,20 @@ function addText(text){
   for(const f of found)if(!S.items.some(i=>idOf(i)===idOf(f))){const i={...f,t:"",b:"",f:dir,o:Date.now()+n,u:0};S.items.unshift(i);n++;change(i);title(i)}
   $("q").value="";draw();toast(n?(n>1?n+" morceaux ajoutés":"Morceau ajouté"):"Déjà dans ta bibliothèque");return found.length}
 $("add").onclick=()=>{$("hAdd").textContent=view!=="lib"&&hasYT?"Ajouter une chaîne YouTube":"Ajouter un lien YouTube";$("link").value="";$("eAdd").textContent="";$("dAdd").showModal();$("link").focus()};
-$("fAdd").onsubmit=async e=>{e.preventDefault();const t=$("link").value;if(addText(t)){setView("lib");return $("dAdd").close()}
-  if(!hasYT||!chanOf(t))return $("eAdd").textContent="Je ne reconnais pas ce lien YouTube.";
+$("fAdd").onsubmit=async e=>{e.preventDefault();const t=$("link").value,forCh=view!=="lib"&&hasYT&&(chanOf(t)||parse(t).some(x=>x.v));if(!forCh&&addText(t)){setView("lib");return $("dAdd").close()}
+  if(!forCh&&(!hasYT||!chanOf(t)))return $("eAdd").textContent="Je ne reconnais pas ce lien YouTube.";
   $("eAdd").textContent="Recherche de la chaîne…";const m=await addChan(t);if(m)$("eAdd").textContent=m;else $("dAdd").close()};
 // Channels: YouTube Data API, 1 unit for the channel and 1 for its videos
 let view="lib",vids={},pick=null;
 try{vids=JSON.parse(localStorage.getItem(KEY+"-videos2"))||{}}catch(e){}
 const chanOf=t=>{const m=String(t).match(/youtube\.com\/(?:channel\/(UC[\w-]{22})|(@[^\/?#\s]+)|user\/([^\/?#\s]+)|c\/([^\/?#\s]+))/i);if(!m)return null;let d=x=>{try{return decodeURIComponent(x)}catch(e){return x}};return m[1]?{id:m[1]}:m[3]?{forUsername:d(m[3])}:{forHandle:d(m[2]||m[4])}};
 async function yt(path,q){const r=await fetch("https://www.googleapis.com/youtube/v3/"+path+"?"+new URLSearchParams({...q,key:YT_KEY}));if(!r.ok){const e=new Error("yt");e.status=r.status;throw e}return r.json()}
+const owner={};   // video -> its channel
+async function ownerOf(v){if(!owner[v]){const x=(await yt("videos",{part:"snippet",id:v})).items?.[0];owner[v]=x?{c:x.snippet.channelId,t:x.snippet.channelTitle}:{c:"",t:""}}return owner[v]}
 async function addChan(t,stay){
-  try{const d=await yt("channels",{part:"snippet",...chanOf(t)}),x=d.items?.[0];if(!x)return "Chaîne introuvable. Ouvre la chaîne dans YouTube, touche Partager et copie le lien.";
-    if(S.ch.some(c=>c.c===x.id)){chan=x.id;setView("ch");toast("Cette chaîne est déjà là");return ""}
+  try{let who=chanOf(t);if(!who){const v=parse(t).find(x=>x.v)?.v,o=v&&await ownerOf(v);if(!o?.c)return "Chaîne introuvable pour cette vidéo.";who={id:o.c}}
+    const d=await yt("channels",{part:"snippet",...who}),x=d.items?.[0];if(!x)return "Chaîne introuvable. Ouvre la chaîne dans YouTube, touche Partager et copie le lien.";
+    if(S.ch.some(c=>c.c===x.id)){if(!stay){chan=x.id;setView("ch")}else draw();toast("Cette chaîne est déjà suivie");return ""}
     const c=cleanCh({c:x.id,t:x.snippet.title,a:x.snippet.thumbnails?.default?.url,u:Date.now()});S.ch.push(c);delete S.gone[c.c];save();push();if(stay){draw();loadCh(c);toast(c.t+" : chaîne suivie")}else{chan=c.c;setView("ch");toast("Chaîne ajoutée")};return ""
   }catch(e){return e.status===403?"YouTube refuse la demande pour le moment. Réessaie demain.":"Pas de connexion à YouTube. Réessaie."}}
 async function loadCh(c,force){
@@ -235,13 +240,18 @@ $("synAsk").onclick=async()=>{$("synMsg").textContent=await copy(ASK)?"Consigne 
 // Every channel's videos together, the newest first
 function drawFeed(){
   if(!S.ch.length)return $("chs").replaceChildren();
-  const seen=new Set(),l=S.ch.flatMap(c=>(vids[c.c]?.l||[]).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d,s:x.s||0,a:c.a}))).filter(x=>!seen.has(x.v)&&seen.add(x.v)).sort((a,b)=>Date.parse(b.d)-Date.parse(a.d)).slice(0,100);
+  const seen=new Set(),l=S.ch.flatMap(c=>(vids[c.c]?.l||[]).map(x=>({v:x.v,l:"",t:x.t,b:c.t,c:c.c,f:"",o:0,u:0,d:x.d,s:x.s||0,a:c.a}))).filter(x=>!seen.has(x.v)&&seen.add(x.v)).sort((a,b)=>Date.parse(b.d)-Date.parse(a.d)).slice(0,100);
   const box=el("section","ch"),h=el("header"),rf=el("button","more"),busy=S.ch.some(c=>vids[c.c]?.busy),bad=S.ch.filter(c=>vids[c.c]?.err);
   rf.setAttribute("aria-label","Actualiser le fil");rf.dataset.k="r:feed";rf.innerHTML='<svg viewBox="0 0 24 24"><path d="M17.600 6.400A8 8 0 1 0 19.700 14h-2.100a6 6 0 1 1-1.400-6.200L13 11h7V4z"/></svg>';rf.onclick=()=>S.ch.forEach(c=>loadCh(c,true));
   h.append(el("h2","","Dernières vidéos"),rf);box.append(h);
   if(bad.length)box.append(el("p","",vids[bad[0].c].err+" ("+bad.map(c=>c.t).join(", ")+")"));
   if(!l.length)box.append(el("p","",busy?"Chargement…":"Aucune vidéo publique."));
   const ul=el("ul");ul.append(...l.map(i=>videoRow(i,l,i.b+" · "+ago(i.d),i.a)));box.append(ul);$("chs").replaceChildren(box)}
+function drawFollow(){
+  const i=curItem(),b=$("fol"),o=i?.c?{c:i.c,t:i.b}:owner[i?.v];b.hidden=!(hasYT&&i?.v&&o?.c);if(b.hidden)return;
+  const on=S.ch.some(c=>c.c===o.c);b.textContent=on?"Suivie":"Suivre la chaîne";b.disabled=on;b.setAttribute("aria-label",(on?"Chaîne déjà suivie : ":"Suivre la chaîne ")+o.t);
+  b.onclick=async()=>{b.disabled=true;const m=await addChan("https://www.youtube.com/channel/"+o.c,true);if(m){b.disabled=false;toast(m)}}}
+async function findOwner(i){if(!hasYT||!i.v||i.c||owner[i.v])return;try{await ownerOf(i.v)}catch(e){}if(cur===i.v)drawFollow()}
 let theme="",homeBusy=false,homeErr="";
 const keyOf=x=>x.n+"~"+x.q,missing=()=>{const d=new Set(S.res.sig.split("\n"));return S.home.th.filter(x=>!d.has(keyOf(x)))};
 const secs=d=>{const m=String(d).match(/^P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/);return m?(+m[1]||0)*86400+(+m[2]||0)*3600+(+m[3]||0)*60+(+m[4]||0):0};
@@ -306,12 +316,12 @@ function strip(){
 function drawCh0(){
   $("views").hidden=!hasYT;const on=view!=="lib"&&hasYT;$("vLib").setAttribute("aria-pressed",!on);$("vCh").setAttribute("aria-pressed",on&&view==="ch");$("vFeed").setAttribute("aria-pressed",on&&view==="feed");
   $("chs").hidden=!on;$("list").hidden=on;$("q").hidden=on;$("add").hidden=view==="home"||view==="feed"&&S.ch.length>0;$("vHome").setAttribute("aria-pressed",on&&view==="home");$("add").textContent=on?"Ajouter une chaîne":"Ajouter";if(!on)return;$("chips").hidden=true;$("empty").hidden=S.ch.length>0||view==="home";
-  if(!S.ch.length&&view!=="home")$("empty").replaceChildren(el("b","","Aucune chaîne"),document.createTextNode("Colle le lien d'une chaîne YouTube avec le bouton Ajouter. Ses dernières vidéos s'afficheront ici."));
+  if(!S.ch.length&&view!=="home")$("empty").replaceChildren(el("b","","Aucune chaîne"),document.createTextNode("Colle le lien d'une chaîne, ou d'une de ses vidéos, avec le bouton Ajouter une chaîne. Ses dernières vidéos s'afficheront ici."));
   if(view==="home")return drawHome();
   if(view==="feed")return drawFeed();
   if(chan&&!S.ch.some(c=>c.c===chan))chan="";
   if(chan)markSeen(chan);
-  $("chs").replaceChildren(...(S.ch.length?[strip()]:[]),...S.ch.filter(c=>!chan||c.c===chan).map(c=>{const k=vids[c.c],box=el("section","ch"),h=el("header"),im=el("img"),rf=el("button","more"),rm=el("button","more"),l=(k?.l||[]).slice(0,chan?15:5).map(x=>({v:x.v,l:"",t:x.t,b:c.t,f:"",o:0,u:0,d:x.d,s:x.s||0}));
+  $("chs").replaceChildren(...(S.ch.length?[strip()]:[]),...S.ch.filter(c=>!chan||c.c===chan).map(c=>{const k=vids[c.c],box=el("section","ch"),h=el("header"),im=el("img"),rf=el("button","more"),rm=el("button","more"),l=(k?.l||[]).slice(0,chan?15:5).map(x=>({v:x.v,l:"",t:x.t,b:c.t,c:c.c,f:"",o:0,u:0,d:x.d,s:x.s||0}));
     im.alt="";if(c.a)im.src=c.a;im.referrerPolicy="no-referrer";
     rf.setAttribute("aria-label","Actualiser "+c.t);rf.innerHTML='<svg viewBox="0 0 24 24"><path d="M17.600 6.400A8 8 0 1 0 19.700 14h-2.100a6 6 0 1 1-1.400-6.200L13 11h7V4z"/></svg>';rf.onclick=()=>loadCh(c,true);
     rf.dataset.k="r:"+c.c;rm.dataset.k="x:"+c.c;rm.setAttribute("aria-label","Retirer la chaîne "+c.t);rm.innerHTML='<svg viewBox="0 0 24 24"><path d="M6.400 5 12 10.600 17.600 5 19 6.400 13.400 12 19 17.600 17.600 19 12 13.400 6.400 19 5 17.600 10.600 12 5 6.400z"/></svg>';
