@@ -61,6 +61,7 @@ dialog input,dialog select{width:100%;height:48px;border-radius:12px;border:1px 
 #list .tx{padding-right:56px}#list .more{position:absolute;right:6px;bottom:10px}
 .acts{display:flex;gap:6px;width:100%;padding:0 10px 12px}.acts button{flex:1 1 auto;min-height:40px;padding:0 8px;font-size:14px;background:var(--line);white-space:nowrap}.acts .plus:not([disabled]){background:var(--hot)}.acts button[disabled]{background:none;color:var(--soft)}
 #nowrow{display:flex;align-items:center;justify-content:center;gap:10px}#fol{flex:none;min-height:36px;padding:0 14px;font-size:14px;font-weight:700;background:var(--line)}#fol[disabled]{background:none;color:var(--soft);font-weight:400;padding:0 4px}
+#res{display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;padding:10px;text-align:left;background:var(--line);border-radius:14px}#res[hidden]{display:none}#res .pic{flex:none;width:112px;margin:0}#res .rt{min-width:0;flex:1}#res b,#res span span{display:block}#res b{color:var(--hot);font-size:16px}#res .rn{font-weight:400;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .themes,#chips{scrollbar-width:none}.themes::-webkit-scrollbar,#chips::-webkit-scrollbar{display:none}
 .themes{display:flex;gap:8px;overflow-x:auto;padding:10px 4px}.themes button{flex:none;font-size:15px}.themes [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:700}.ch header .txt{flex:none;font-size:15px}
 .ck{display:flex!important;align-items:center;gap:10px;color:var(--ink)!important;font-size:16px!important}.ck input{width:24px;height:24px;flex:none;accent-color:var(--hot)}#thL .lg{font-size:13px;min-height:38px;padding:0 12px;background:var(--line);white-space:nowrap}#thL .lg[aria-pressed=true]{color:var(--hot)}
@@ -92,6 +93,7 @@ body.idle{display:flex;max-width:1240px}.idle #list,.idle #chs ul{display:grid;g
 <button id="rep" aria-label="Répéter le morceau"><svg viewBox="0 0 24 24"><path d="M7 7h10v3l4-4-4-4v3H5v6h2zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2z"/></svg></button></div></div>
 <div id="main"><div class="top"><h1>Ma musique</h1><div style="display:flex;gap:8px"><button id="tv">Télé</button><button id="menu">Sauvegarde</button></div></div>
 <div id="views" hidden><button id="vLib">Morceaux</button><button id="vHome">Accueil</button><button id="vFeed">Fil</button><button id="vCh">Chaînes</button></div>
+<button id="res" hidden></button>
 <input id="q" type="search" placeholder="Chercher un morceau" aria-label="Chercher un morceau">
 <p id="sync" role="status" hidden></p><div id="chips"></div><ul id="list"></ul><div id="chs" hidden></div><div id="empty"></div></div>
 <button id="add" class="hot">Ajouter</button>
@@ -161,9 +163,22 @@ function draw0(){
   for(const[b,k]of[["shuf","shuffle"],["rep","repeat"]]){$(b).classList.toggle("on",S[k]);$(b).setAttribute("aria-pressed",S[k])}
 }
 // Official YouTube player, always visible
-function load(i){want=null;i.v?player.loadVideoById(i.v):player.loadPlaylist({list:i.l,listType:"playlist"})}
-function start(i){
-  cur=idOf(i);temp=i;findOwner(i);$("screen").hidden=$("bar").hidden=false;document.body.classList.remove("idle");
+let seek=null;   // where to take the song up again: {t: seconds, n: place in the playlist}
+function load(i){const p=seek;want=seek=null;i.v?player.loadVideoById(p?{videoId:i.v,startSeconds:p.t}:i.v):player.loadPlaylist({list:i.l,listType:"playlist",...(p?{index:p.n,startSeconds:p.t}:{})})}
+// The song in progress is kept on this device, with its place and the songs that follow
+const POS=KEY+"-pos";let pos=null;
+try{const d=JSON.parse(localStorage.getItem(POS)),i=clean(d?.i);if(i)pos={i,t:Math.max(0,+d.t||0),n:Math.max(0,+d.n||0),dir:String(d.dir||""),q:Array.isArray(d.q)?d.q.map(clean).filter(Boolean):null}}catch(e){}
+function keepPos(t,n){const i=curItem();if(!i)return;let q=null;if(Q){const k=Math.max(0,Q.findIndex(x=>idOf(x)===cur)-10);q=Q.slice(k,k+60).map(clean)}
+  pos={i:clean(i),t:Math.floor(t),n,dir,q};try{localStorage.setItem(POS,JSON.stringify(pos))}catch(e){}}
+function markPos(){try{if(!ready||want||!cur)return;const i=curItem();if(!i||i.v&&player.getVideoData()?.video_id!==i.v)return;
+  const t=player.getCurrentTime()||0,d=player.getDuration()||0;if(t<1)return;keepPos(d&&d-t<5?0:t,i.v?0:Math.max(0,player.getPlaylistIndex()))}catch(e){}}
+setInterval(()=>{if(playing)markPos()},5000);
+addEventListener("pagehide",markPos);document.addEventListener("visibilitychange",()=>{if(document.hidden)markPos()});
+function drawRes(){const b=$("res");b.hidden=!pos||!!cur;if(b.hidden)return;const s=pos.t,p=x=>String(x).padStart(2,"0"),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=S.items.find(y=>idOf(y)===idOf(pos.i))||pos.i,tx=el("span","rt");
+  tx.append(el("b","","Reprendre"+(s?" à "+(h?h+":"+p(m):m)+":"+p(s%60):"")),el("span","rn",x.t||"Morceau YouTube"));b.replaceChildren(...(x.v?[pic(x.v)]:[]),tx)}
+$("res").onclick=()=>{const p=pos,i=S.items.find(y=>idOf(y)===idOf(p.i))||p.i;fails=0;Q=p.q;if(!p.q)dir=p.dir;start(i,p);if(keyMode)go2(null,$("play"))};
+function start(i,p){
+  seek=p?{t:p.t,n:p.n}:null;cur=idOf(i);temp=i;findOwner(i);keepPos(p?p.t:0,p?p.n:0);$("res").hidden=true;$("screen").hidden=$("bar").hidden=false;document.body.classList.remove("idle");
   if(ready)load(i);else{want=i;if(!window.YT&&!document.getElementById("api")){const s=el("script");s.id="api";s.src="https://www.youtube.com/iframe_api";s.onerror=()=>{s.remove();toast("Pas de connexion à YouTube.")};document.head.append(s)}}
   if("mediaSession"in navigator&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:i.t||"Morceau YouTube",artist:i.b});
   draw();
@@ -172,7 +187,7 @@ window.onYouTubeIframeAPIReady=()=>{player=new YT.Player("yt",{width:"100%",heig
   onReady(){ready=true;if(want)load(want)},
   onStateChange(e){
     if(e.data===1){playing=true;fails=0;const i=curItem(),d=player.getVideoData?.();if(i&&i.v&&!i.t&&d&&d.video_id===i.v&&d.title){i.t=d.title.slice(0,150);i.b=i.b||(d.author||"").slice(0,100);change(i)}}
-    else if(e.data===2)playing=false;
+    else if(e.data===2){playing=false;markPos()}
     else if(e.data===0){playing=false;const i=curItem(),pl=player.getPlaylist?.()||[];if(i&&!i.v&&player.getPlaylistIndex()<pl.length-1)return;if(S.repeat&&i)return load(i);step(1)}
     draw()},
   onError(){const i=curItem();playing=false;draw();toast("« "+((i&&i.t)||"Ce morceau")+" » ne peut pas être lu ici.");if(++fails<Math.min(5,S.items.length))setTimeout(()=>step(1),1500)}}})};
@@ -409,7 +424,7 @@ const rowSpot=()=>{const g=[...document.querySelectorAll(".go")].filter(x=>x.off
 function go2(e,to){if(!to)return;const g=to.closest("li")?.querySelector(".go");if(g)row={k:g.dataset.k,n:[...document.querySelectorAll(".go")].filter(x=>x.offsetParent).indexOf(g)};e?.preventDefault();to.focus({preventScroll:true});lastK=to;if(to.closest("#main,dialog"))to.scrollIntoView({block:"nearest",inline:"nearest"})}
 function move(e,way){
   const all=spots(),from=all.includes(document.activeElement)?document.activeElement:lastK&&all.includes(lastK)?lastK:null;
-  if(!from)return go2(e,(box()===document.body&&rowSpot())||box()===document.body&&$("vLib").offsetParent&&$("vLib")||all[0]);
+  if(!from)return go2(e,(box()===document.body&&($("res").offsetParent&&$("res")||rowSpot()))||box()===document.body&&$("vLib").offsetParent&&$("vLib")||all[0]);
   if(from!==document.activeElement)return go2(e,from);
   if(way==="down"&&from.closest("#views")){const b=$("chs").offsetParent&&document.querySelector(".strip [aria-pressed=true]");if(b)return go2(e,b)}
   const band=from.closest(".strip,.themes,#chips");if(band&&!(way==="up"||way==="down")){const n=way==="right"?from.nextElementSibling:from.previousElementSibling;if(n)return go2(e,n)}
@@ -434,7 +449,7 @@ addEventListener("blur",()=>setTimeout(()=>{if(keyMode&&document.activeElement?.
 for(const d of document.querySelectorAll("dialog")){const show=d.showModal.bind(d);let back=null;d.showModal=()=>{back=document.activeElement;show();if(keyMode){lastK=null;history.pushState({win:1},"")}};
   d.addEventListener("close",()=>{if(history.state?.win)history.back();if(keyMode&&!document.activeElement?.closest("dialog"))(back?.isConnected&&!back.disabled?back:document.querySelector("#toast:not([hidden]) button:not([hidden])")||rowSpot())?.focus({preventScroll:true})})}
 addEventListener("popstate",()=>document.querySelector("dialog[open]")?.close());
-draw();listen();S.items.filter(i=>!i.t).slice(0,10).forEach(title);
+draw();drawRes();listen();S.items.filter(i=>!i.t).slice(0,10).forEach(title);
 // Shared from the YouTube app
 {const p=new URLSearchParams(location.search),t=["url","text","title"].map(k=>p.get(k)||"").join(" ").trim();if(t){history.replaceState(null,"",location.pathname);if(!addText(t)){if(hasYT&&chanOf(t))addChan(t).then(m=>m&&toast(m));else toast("Ce partage ne contient pas de lien YouTube.")}}}
 if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});
