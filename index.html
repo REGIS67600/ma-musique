@@ -170,7 +170,8 @@ const POS=KEY+"-pos";let pos=null;
 try{const d=JSON.parse(localStorage.getItem(POS)),i=clean(d?.i);if(i)pos={i,t:Math.max(0,+d.t||0),n:Math.max(0,+d.n||0),dir:String(d.dir||""),q:Array.isArray(d.q)?d.q.map(clean).filter(Boolean):null}}catch(e){}
 function keepPos(t,n){const i=curItem();if(!i)return;let q=null;if(Q){const k=Math.max(0,Q.findIndex(x=>idOf(x)===cur)-10);q=Q.slice(k,k+60).map(clean)}
   pos={i:clean(i),t:Math.floor(t),n,dir,q};try{localStorage.setItem(POS,JSON.stringify(pos))}catch(e){}}
-function markPos(){try{if(!ready||want||!cur)return;const i=curItem();if(!i||i.v&&player.getVideoData()?.video_id!==i.v)return;
+// 1 = playing, 2 = paused; before that, YouTube may give the time of an advert
+function markPos(){try{if(!ready||want||!cur||![1,2].includes(player.getPlayerState()))return;const i=curItem();if(!i||i.v&&player.getVideoData()?.video_id!==i.v)return;
   const t=player.getCurrentTime()||0,d=player.getDuration()||0;if(t<1)return;keepPos(d&&d-t<5?0:t,i.v?0:Math.max(0,player.getPlaylistIndex()))}catch(e){}}
 setInterval(()=>{if(playing)markPos()},5000);
 addEventListener("pagehide",markPos);document.addEventListener("visibilitychange",()=>{if(document.hidden)markPos()});
